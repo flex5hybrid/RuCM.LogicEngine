@@ -1,0 +1,22 @@
+[build-system]
+requires=["setuptools==80.9.0"]
+build-backend="setuptools.build_meta"
+[project]
+name="rucm-logic-engine"
+version="0.1.0"
+requires-python=">=3.12,<3.13"
+license="AGPL-3.0-only"
+dependencies=["fastapi","uvicorn","httpx","onnxruntime","tokenizers==0.22.1","numpy","z3-solver"]
+[project.scripts]
+rle="rle.api:main"
+[tool.setuptools]
+packages=["rle"]
+[dependency-groups]
+dev=[
+    "pytest",
+    "onnx",
+    "scikit-learn",
+    "ruff",
+    "pip-licenses",
+    "pyarrow",
+]
