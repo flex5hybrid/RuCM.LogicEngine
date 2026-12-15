@@ -28,3 +28,16 @@ Next: CI build, operations guide, independent native data and target checks.
 - [ ] Verify upstream notices before bundling any assets. No weights redistributed.
 - [ ] Actual Community AI integration awaits repository access. Only the mock contract is tested.
 - [ ] Owner review before release. No active Discord collection, merge, or tag.
+
+## Debian 13.8 baseline at 3175755
+
+SSH restored. Isolated ~/RuCM.LogicEngine, uv 0.9.18 (archive checksum verified),
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1, nice -n 10 uv sync --locked --python 3.12.12 -qq.
+.venv/bin/python -m rle.assets && nice -n 10 .venv/bin/python train.py
+produced identical metrics and identical heads.onnx SHA256 to the local baseline.
+.venv/bin/pytest -q passed 21 tests in 4.04s, one Starlette warning.
+.venv/bin/python bench.py on i7-6700 (30 warm in-process samples per case):
+RU no context p50/p95 2.07/2.93 ms, EN 2.03/2.68 ms,
+RU one pair 8.04/8.63 ms, EN 7.39/7.81 ms. Peak RSS 1189224 KiB.
+Saved baseline model and metrics for rollback. Next: multilingual transfer,
+real loopback HTTP measurement and rollback rehearsal. No Docker socket access.
