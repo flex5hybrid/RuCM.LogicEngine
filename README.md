@@ -1,0 +1,40 @@
+# RuCM Logic Engine (RLE)
+
+Local-first Russian/English argument analysis service for RuCM Community AI and other clients.
+
+**Status:** project specification; implementation and model validation are not yet complete.
+
+## Requirements
+
+- Python; AGPL-3.0 licensing for project code. Third-party datasets and models retain their own licenses.
+- Target host: Debian 13 x86-64, Intel i7-6700 (4 cores / 8 threads, AVX2), 16 GB RAM, GTX 1050 Ti (4 GB), NVIDIA driver 550.163.01, Docker 26.1.5.
+- CPU-first deployment using a pinned Python 3.12 container and ONNX Runtime. GPU is optional; Pascal support must be verified before enabling it. No host CUDA toolkit required for CPU inference.
+- Russian and English; local inference without mandatory paid APIs.
+- Apply established methods rather than organize a separate research laboratory or conduct architecture research. Maintain ordinary engineering tests, validation and release acceptance checks.
+- Use publicly available training sources with verified usage rights; do not require private Discord messages or publish personal data.
+
+## Implementation direction
+
+1. Input validation and bounded conversation context.
+2. Lightweight multilingual text classification to identify claims and candidate argumentation errors.
+3. Pairwise natural language inference for contradiction/entailment candidates. Initial backend: MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli (MIT, published ONNX export).
+4. Supervised multilingual fallacy classifier trained on compatible public datasets, with explicit no-fallacy examples, calibrated scores and an abstention option.
+5. Formal checking only for explicitly structured propositions; no claim that natural language can be automatically converted into reliable proofs.
+6. Local HTTP API, bounded queues, resource limits and Docker deployment; Community AI integration.
+7. Human review for disputed findings. No automatic penalties, personal intelligence scores or public shaming.
+
+## Public data candidates
+
+- CoCoLoFa: https://github.com/Crowd-AI-Lab/cocolofa (English comments, including no-fallacy cases).
+- LOGIC: https://github.com/causalNLP/logical-fallacy (fallacy categories).
+- RuFal: https://huggingface.co/datasets/benmshultz/RuFal_fallacy_detection (Russian-domain examples; verify language fields and rights).
+- MAFALDA: https://github.com/ChadiHelwe/MAFALDA (independent annotated evaluation).
+- XNLI: https://huggingface.co/datasets/facebook/xnli (multilingual NLI).
+
+These are candidate sources, not a claim that all have compatible licenses or have been downloaded. Import only after checking licenses and provenance. Keep training and evaluation sources separated, preserve attribution and exclude restricted data.
+
+## Acceptance
+
+Require unit and integration tests, held-out Russian and English evaluation, per-class precision/recall, abstention and false-positive reporting, target-host resource and latency measurements, and reproducible deployment instructions. No claim of production readiness or guaranteed accuracy until verified.
+
+The engine assesses arguments, not people. A model prediction is not a proof.
