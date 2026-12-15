@@ -2,7 +2,25 @@
 
 Local-first Russian/English argument analysis service for RuCM Community AI and other clients.
 
-**Status:** project specification; implementation and model validation are not yet complete.
+**Status:** 0.1.0 development build. Shadow use only. The binary classifier misses many errors. See [measurements](metrics.json), [sources](SOURCES.md), [operations and API](OPERATIONS.md) and [release gates](PROGRESS.md).
+
+### Quick start
+
+From the project directory with uv 0.9.18 on x86-64:
+
+```sh
+uv sync --locked --python 3.12.12
+uv run --locked python -m rle.assets
+OPENBLAS_NUM_THREADS=1 uv run --locked python train.py
+uv run --locked pytest -q
+uv run --locked rle serve
+```
+
+The initial download includes a 428 MB model. Subsequent inference is offline. Keep the service on loopback. English and Russian are accepted. Model quality differs by language. No Discord listener is installed.
+
+### Быстрый старт
+
+Команды выше создают окружение Python 3.12, проверяют файлы, обучают классификаторы и запускают API на 127.0.0.1:8765. Примеры запросов и откат описаны в [инструкции](OPERATIONS.md). Модель выдаёт предположения для проверки человеком. Автоматические санкции и наблюдение за каналами отключены.
 
 ## Requirements
 

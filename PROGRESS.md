@@ -17,3 +17,14 @@ one-pair p95 10.14/13.88 ms. Target Debian still inaccessible via SSH.
 External EN coverage 44.9%, FPR 15.09%. RU translations 38.1% coverage,
 one true positive out of 18. Insufficient for release. No active monitoring.
 Next: CI build, operations guide, independent native data and target checks.
+
+## Integration and release checklist
+
+- [x] Linux CI [49598809138](https://github.com/flex5hybrid/RuCM.LogicEngine/actions/runs/49598809138) passed at ac5f7bf, including dependency metadata checks, training, tests and Docker build.
+- [x] Local pytest -q --tb=short after stronger bilingual assertions → 21 passed, one deprecation warning. API, deployment and recovery guide in OPERATIONS.md.
+- [ ] Verify container HTTP smoke job on current revision.
+- [ ] Target host CPU/RSS and rollback rehearsal. Restore noninteractive ssh homeserver authentication first. No host configuration changes.
+- [ ] Obtain rights-cleared native RU fallacy data and independent claim/NLI evaluation. Expand bilingual supervision and revalidate on fresh held-out sources. Current external results preclude acceptance.
+- [ ] Verify upstream notices before bundling any assets. No weights redistributed.
+- [ ] Actual Community AI integration awaits repository access. Only the mock contract is tested.
+- [ ] Owner review before release. No active Discord collection, merge, or tag.

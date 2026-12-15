@@ -46,7 +46,7 @@ def test_pair(client, a, b, lang):
     assert p["hypothesis_span"] == [0, len(b)]
     assert sum(p["scores"].values()) == pytest.approx(1)
     assert r["mode"] == "shadow"
-    print(lang, p["scores"])
+    assert p["candidate"] == "contradiction"
 
 
 @pytest.mark.parametrize(
