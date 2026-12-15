@@ -118,3 +118,11 @@ python train_contextual.py --device cpu --threads 2 --epochs 1 --export
 подтипов размечены только на английском; русские переводы имеют бинарные
 метки, а не независимую русскую типизацию. Для вывода о качестве на русском
 нужен отдельный корпус. Не запускать на занятом сервере без согласования.
+
+
+The next contextual candidate separates binary detection from conditional
+subtype prediction. The ONNX output named logits contains six joint
+log-probabilities in LABELS order; binary positive probability is the sum
+of the five positive probabilities, not the maximum subtype probability.
+Three training epochs in CI; external diagnostics use .7/.3 fixed thresholds.
+Do not use these scores as calibrated production confidence.

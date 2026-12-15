@@ -205,3 +205,25 @@ training job with optional ONNX export and logits parity check. Main
 runtime, locked dependencies and production backend remain unchanged.
 Training job is pending; no new accuracy, trained artifact or bilingual
 subtype capability is claimed. Native RU subtype evaluation remains open.
+
+
+## First contextual training result and correction
+
+Run 49614824246 succeeded at 4cd9f48. On 91 Argotario English topic-held-out
+records, binary precision .8594, recall .8088, F1 .8333; false positives
+9/23 (.3913). Six-class accuracy .3407, macro F1 .1977. Three subtypes had
+zero recall. ONNX parity maximum absolute error 2.98e-7. These results are
+not directly comparable with NLLG and do not qualify for production.
+Both normal validate runs failed on three lint findings in train_contextual.py;
+no downstream normal tests ran. Fixed all three exact findings.
+
+The original partial marginal loss could reinforce whichever positive subtype
+already dominated. Replaced it with independent binary and conditional
+subtype outputs; untyped examples give zero direct gradient to subtype logits.
+Training now uses three epochs; the export returns six normalized joint
+log-probabilities. Added external binary diagnostics on NLLG English, its
+small translated Russian subset and Saluteface English with fixed .7/.3
+abstention thresholds, and overlength/overlap rows counted as abstentions.
+All are development evidence, not independent release validation.
+New training, ONNX export and normal CI are pending. No production backend
+change or deployment. Native Russian subtype validation remains open.

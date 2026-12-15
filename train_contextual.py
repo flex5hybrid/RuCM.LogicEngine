@@ -2,10 +2,11 @@
 
 This is an offline training command, not a production classifier. The typed
 taxonomy is deliberately restricted to the five Argotario error categories.
-Binary positive rows contribute a marginal loss over the positive classes,
-not invented type labels. Never train on the existing external eval sources.
+Binary rows train a separate detection head; only typed positives supervise
+the conditional subtype head. Never train on the existing external eval sources.
 """
 import argparse
+import csv
 import hashlib
 import json
 import random
@@ -43,7 +44,7 @@ def binary_rows():
         text = translations[i][1]
         paired = [translations[i // 2 * 2 + j][1] for j in (0, 1)]
         if (
-            all(len(re.findall(r"[а-яё]", t, re.I)) >= 10 for t in paired)
+            all(len(re.findall(r"[а-яё]", t, re.IGNORECASE)) >= 10 for t in paired)
             and all(not re.search(r"(.{5,})\1\1|<unk>|https?://|@", t) for t in paired)
             and paired[0].casefold() != paired[1].casefold()
         ):
@@ -68,18 +69,101 @@ def prepare():
         if " ".join(row[0].casefold().split()) not in held
         and 1 <= len(row[0]) <= 1000
     ]
-    if set(y for _, y, _ in dev) != set(range(len(LABELS))):
+    if {y for _, y, _ in dev} != set(range(len(LABELS))):
         raise ValueError("typed development split is missing a class")
-    if set(y for _, y, _ in train) != set(range(len(LABELS))):
+    if {y for _, y, _ in train} != set(range(len(LABELS))):
         raise ValueError("typed training split is missing a class")
     return training, dev
 
 
+def joint_log_probs(logits):
+    binary = torch.log_softmax(logits[:, :2], dim=-1)
+    subtype = torch.log_softmax(logits[:, 2:], dim=-1)
+    return torch.cat((binary[:, :1], binary[:, 1:2] + subtype), dim=1)
+
+
 def partial_loss(logits, targets):
-    logp = torch.log_softmax(logits, dim=-1)
-    typed = logp.gather(1, targets.clamp_min(0)[:, None]).squeeze(1)
-    unspecified = torch.logsumexp(logp[:, 1:], dim=-1)
-    return -torch.where(targets == -1, unspecified, typed).mean()
+    # Binary-only positive records must not reinforce an arbitrary subtype.
+    binary_loss = torch.nn.functional.cross_entropy(
+        logits[:, :2], (targets != 0).long()
+    )
+    typed = targets > 0
+    subtype_loss = torch.nn.functional.cross_entropy(
+        logits[:, 2:], (targets - 1).clamp_min(0), reduction="none"
+    )
+    return binary_loss + (subtype_loss * typed).sum() / typed.sum().clamp_min(1)
+
+
+def decide(probabilities, positive_threshold=0.7, negative_threshold=0.3):
+    if probabilities is None:
+        return "abstain"
+    positive = 1 - probabilities[0]
+    if positive >= positive_threshold:
+        return "fallacy"
+    if positive <= negative_threshold:
+        return "no_fallacy"
+    return "abstain"
+
+
+def external_rows():
+    fetch({name: FILES[name] for name in ("em.tsv", "sound.jsonl")})
+    translations = dict(
+        line.split("\t", 1)
+        for line in Path("translations.tsv").read_text("utf8").splitlines()
+    )
+    result = {"nllg_en": [], "nllg_ru_translated_subset": [], "sound_en": []}
+    with verified("em.tsv").open(encoding="utf8", newline="") as stream:
+        for row in csv.DictReader(stream, delimiter="\t"):
+            label = int(row["fallacy_final"] != "none")
+            result["nllg_en"].append((row["argument"], label, "en"))
+            if row["id_gen"] == "-1" and row["id_ori"] in translations:
+                result["nllg_ru_translated_subset"].append(
+                    (translations[row["id_ori"]], label, "ru")
+                )
+    for line in verified("sound.jsonl").read_text("utf8").splitlines():
+        row = json.loads(line)
+        result["sound_en"].append(
+            (row["text"], {"sound": 0, "fallacious": 1}[row["label"]], "en")
+        )
+    return result
+
+
+def external_evaluate(model, rows, tokenizer, device, batch_size, training):
+    # Keep every row in the denominator, including excessive length and exact
+    # overlap with training. These corpora are development diagnostics.
+    known = {" ".join(text.casefold().split()) for text, _, _ in training}
+    truth = ["fallacy" if label else "no_fallacy" for _, label, _ in rows]
+    outputs = [None] * len(rows)
+    retained = []
+    for index, row in enumerate(rows):
+        text = row[0]
+        if (
+            not 1 <= len(text) <= 1000
+            or " ".join(text.casefold().split()) in known
+            or len(tokenizer.encode(text, truncation=False)) > MAX_LENGTH
+        ):
+            continue
+        retained.append((index, row))
+    model.eval()
+    with torch.inference_mode():
+        for start in range(0, len(retained), batch_size):
+            batch = retained[start:start + batch_size]
+            for enc, _ in batches([row for _, row in batch], tokenizer, device, batch_size):
+                probs = joint_log_probs(model(**enc).logits).exp().cpu().tolist()
+                for (index, _), p in zip(batch, probs, strict=True):
+                    outputs[index] = p
+    pred = [decide(p) for p in outputs]
+    return {
+        "n": len(truth),
+        "excluded_as_abstentions": len(rows) - len(retained),
+        "coverage": 1 - pred.count("abstain") / len(truth),
+        "fpr": sum(y == "no_fallacy" and p == "fallacy"
+                   for y, p in zip(truth, pred, strict=True)) / truth.count("no_fallacy"),
+        "metrics": classification_report(
+            truth, pred, labels=["no_fallacy", "fallacy"],
+            output_dict=True, zero_division=0,
+        ),
+    }
 
 
 def batches(rows, tokenizer, device, batch_size):
@@ -97,13 +181,16 @@ def batches(rows, tokenizer, device, batch_size):
 
 
 def evaluate(model, rows, tokenizer, device, batch_size):
-    truth, predictions = [], []
+    truth, predictions, binary_predictions = [], [], []
     model.eval()
     with torch.inference_mode():
         for enc, target in batches(rows, tokenizer, device, batch_size):
             logits = model(**enc).logits
             truth.extend(target.tolist())
-            predictions.extend(logits.argmax(-1).tolist())
+            binary = logits[:, :2].argmax(-1)
+            subtype = logits[:, 2:].argmax(-1) + 1
+            predictions.extend((binary * subtype).tolist())
+            binary_predictions.extend(binary.tolist())
     return {
         "n": len(truth),
         "counts": dict(Counter(LABELS[i] for i in truth)),
@@ -113,7 +200,7 @@ def evaluate(model, rows, tokenizer, device, batch_size):
         ),
         "binary": classification_report(
             [int(i != 0) for i in truth],
-            [int(i != 0) for i in predictions],
+            binary_predictions,
             labels=[0, 1], target_names=["no_fallacy", "fallacy"],
             output_dict=True, zero_division=0,
         ),
@@ -129,7 +216,9 @@ def export(model, tokenizer, output):
             self.inner = inner
 
         def forward(self, input_ids, attention_mask):
-            return self.inner(input_ids=input_ids, attention_mask=attention_mask).logits
+            return joint_log_probs(
+                self.inner(input_ids=input_ids, attention_mask=attention_mask).logits
+            )
 
     model = model.cpu().eval()
     wrapper = Wrapper(model).eval()
@@ -180,9 +269,7 @@ def main():
     )
     model = AutoModelForSequenceClassification.from_pretrained(
         MODEL, revision=REVISION, trust_remote_code=False, use_safetensors=True,
-        num_labels=len(LABELS), ignore_mismatched_sizes=True,
-        id2label=dict(enumerate(LABELS)),
-        label2id={label: i for i, label in enumerate(LABELS)},
+        num_labels=len(LABELS) + 1, ignore_mismatched_sizes=True,
         attn_implementation="eager",
     ).to(args.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5)
@@ -209,6 +296,7 @@ def main():
         "status": "development_candidate_not_for_production",
         "base_model": MODEL, "revision": REVISION, "labels": list(LABELS),
         "epochs": args.epochs, "seed": SEED, "max_length": MAX_LENGTH,
+        "architecture": "factorized_binary_and_conditional_subtype",
         "train_counts": dict(Counter(
             f"{lang}:{LABELS[y] if y >= 0 else 'untyped_fallacy'}"
             for _, y, lang in train
@@ -216,6 +304,10 @@ def main():
         "argotario_topic_holdout_en": evaluate(
             model, dev, tokenizer, args.device, args.batch_size
         ),
+    }
+    report["external_development"] = {
+        name: external_evaluate(model, rows, tokenizer, args.device, args.batch_size, train)
+        for name, rows in external_rows().items()
     }
     if args.export:
         report["onnx"] = export(model, tokenizer, output)

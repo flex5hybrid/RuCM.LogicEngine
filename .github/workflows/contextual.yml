@@ -27,8 +27,10 @@ jobs:
       - run: uv pip install --python .context-venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
       - run: uv pip install --python .context-venv/bin/python transformers==4.57.3 tokenizers==0.22.1 numpy==2.2.6 pyarrow==22.0.0 scikit-learn==1.7.2 onnx==1.19.1 onnxruntime==1.23.2 sentencepiece==0.2.1
       - run: .context-venv/bin/python -m rle.argotario
+      - name: Verify independent loss heads
+        run: .context-venv/bin/python -c 'import torch; from train_contextual import partial_loss, joint_log_probs; x=torch.zeros(2,7,requires_grad=True); partial_loss(x,torch.tensor([-1,0])).backward(); assert torch.all(x.grad[:,2:]==0); assert torch.allclose(joint_log_probs(x).exp().sum(-1),torch.ones(2))'
       - name: Train contextual candidate and verify ONNX parity
-        run: .context-venv/bin/python train_contextual.py --device cpu --threads 2 --epochs 1 --export
+        run: .context-venv/bin/python train_contextual.py --device cpu --threads 2 --epochs 3 --export
       - uses: actions/upload-artifact@v4
         with:
           name: contextual-metrics
