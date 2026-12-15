@@ -115,3 +115,22 @@ Installed the matching wheel into a separate runtime-only venv in bilingual,
 uv pip check passed (31 packages). nice -n 10 wheel/bin/python -I http_bench.py
 p95 in ms RU 64.06/84.08/91.83/224.06, EN 64.08/84.08/95.86/239.65
 for zero, one, two short pairs and full context. Peak RSS 1195372 KiB.
+
+## Transfer diagnostic and outstanding acceptance
+
+python evaluate_transfer.py translated all 1000 NLLG records locally using
+the pinned OPUS-MT conversion. No evaluation rows published or fitted.
+transfer_metrics.json refers to the same frozen head digest as above.
+14 filtered rows included as abstentions, 521 total abstentions. Positive
+precision 89.57%, recall 27.85%, F1 42.49%, FPR 29/106 (27.36%).
+EN positive precision 94.93%, recall 23.04%, F1 37.08%, FPR 11/106.
+These scores are not comparable to live prevalence. Translation may change
+labels. Do not combine with the 21 example subset or the English source.
+
+Decision: development build only. Need fresh independently labeled RU
+and EN claims/non-claims, native Russian fallacies and matched negatives
+under explicit reusable terms, and fresh evaluation after remediation.
+RuFal e6e87df8398e79e661f103bed9e0a83096d7dcf1 card rechecked,
+no license declaration. No private chat data requested. Community AI live
+integration awaits its repository. Access to Docker is unnecessary for
+the validated Python path. No services left running or host changes made.

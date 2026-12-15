@@ -24,7 +24,7 @@ The wheel contains the service code. Prepare the model bundle from this checkout
 
 * [Fallacy and claim metrics](metrics.json) include abstentions in recall. The English NLLG set has 894 positives in 1,000 examples. Precision at that prevalence should not be extrapolated to a chat stream. The short translated subset and in-project claim examples are diagnostic only.
 * [NLI metrics](nli_metrics.json) use Russian TERRa and English SNLI. Their label sets differ. Russian not-entailment can also mean neutral.
-* `uv run --locked python evaluate_transfer.py` translates the entire NLLG evaluation set locally with OPUS-MT, then scores the frozen model. This optional diagnostic downloads approximately 115 MB on first use. Unusable translations and overlap exclusions count as abstentions. Translation can alter meaning. No translated evaluation rows enter training.
+* `uv run --locked python evaluate_transfer.py` translates the entire NLLG evaluation set locally with OPUS-MT, then scores the frozen model. See [the full Russian transfer report](transfer_metrics.json). This optional diagnostic downloads approximately 115 MB on first use. Unusable translations and overlap exclusions count as abstentions. Translation can alter meaning. No translated evaluation rows enter training.
 * `uv run --locked python http_bench.py` measures short requests on an ephemeral loopback port. Target-host results and open acceptance items are in [PROGRESS.md](PROGRESS.md).
 
 ### Быстрый старт
