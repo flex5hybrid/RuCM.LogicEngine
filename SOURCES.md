@@ -39,3 +39,18 @@ contradiction=2. The publisher repository contains a quantized ONNX export and
 tokenizer (about 339 MB and 16.3 MB respectively); `rle/nli.py` pins the revision
 and upstream SHA-256 values. No redistribution of weights. Verify execution and
 quality before promotion; selection is opt-in and not a release claim.
+
+
+## Contextual candidate data
+
+Habernal, Hannemann, Pollak, Klamm, Pauli and Gurevych, [Argotario:
+Computational Argumentation Meets Serious Games (EMNLP 2017)](https://aclanthology.org/D17-2002/).
+The upstream [README](https://github.com/UKPLab/argotario) explicitly releases
+the English data under CC0. `rle/argotario.py` verifies the exact published
+Git blob bd61fb1908c0263f84840bcda4d0d7a0f1f1044b, ignores identifiers,
+requires intended/voted label agreement and at least three votes, and
+holds out complete topics. Vote count is not an inter-annotator agreement
+statistic. The holdout is a development measure, not a native Russian test.
+Existing CC BY contrastive data and their translated adaptations provide
+binary labels only. The candidate initializes from the same pinned MIT
+MiniLM repository using safetensors, not pickle or remote code.

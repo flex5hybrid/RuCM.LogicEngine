@@ -1,0 +1,35 @@
+name: contextual candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/rle]
+    paths: [train_contextual.py, rle/argotario.py, .github/workflows/contextual.yml]
+permissions:
+  contents: read
+concurrency:
+  group: contextual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.18"
+      - run: uv venv --python 3.12.12 .context-venv
+      - run: uv pip install --python .context-venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+      - run: uv pip install --python .context-venv/bin/python transformers==4.57.3 tokenizers==0.22.1 numpy==2.2.6 pyarrow==22.0.0 scikit-learn==1.7.2 onnx==1.19.1 onnxruntime==1.23.2 sentencepiece==0.2.1
+      - run: .context-venv/bin/python -m rle.argotario
+      - name: Train contextual candidate and verify ONNX parity
+        run: .context-venv/bin/python train_contextual.py --device cpu --threads 2 --epochs 1 --export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contextual-metrics
+          path: data/contextual/metrics.json

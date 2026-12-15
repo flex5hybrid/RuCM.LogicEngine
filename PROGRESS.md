@@ -188,3 +188,20 @@ Tests cover modus ponens/tollens, affirming the consequent, denying the
 antecedent, multi-clause conclusions, tautologies and countermodel validity.
 No claim that natural-language text is automatically formalized.
 New tests are pending CI at the time of this entry.
+
+
+## Contextual supervised candidate
+
+Both CI runs at 9d8b0b7 (49613171236 and 49613188675) succeeded; push log
+shows 56 tests passed, one existing warning. Added rights-cleared Argotario
+adapter (English, CC0; pinned Git blob; filter matching intended/voted labels
+with at least three votes; no author IDs), topic-grouped development split,
+and a separate full-encoder MiniLM fine-tuning command. The five fallacy
+subtypes come from Argotario; existing bilingual contrastive pairs provide
+binary supervision via partial-label marginal loss rather than fabricated
+subtype annotations. No existing external NLLG/RCB/Saluteface validation
+rows are used for training. Added a bounded, separate CPU GitHub Actions
+training job with optional ONNX export and logits parity check. Main
+runtime, locked dependencies and production backend remain unchanged.
+Training job is pending; no new accuracy, trained artifact or bilingual
+subtype capability is claimed. Native RU subtype evaluation remains open.

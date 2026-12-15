@@ -16,7 +16,7 @@ jobs:
       - run: uv sync --locked --python 3.12.12
       - run: uv pip check
       - run: uv run --locked pip-licenses --fail-on UNKNOWN
-      - run: uv run --locked ruff check rle tests train.py bench.py http_bench.py evaluate_nli.py translate.py evaluate_transfer.py corpora.py validate.py audit_nli.py
+      - run: uv run --locked ruff check rle tests train.py bench.py http_bench.py evaluate_nli.py translate.py evaluate_transfer.py corpora.py validate.py audit_nli.py train_contextual.py
       - run: uv run --locked python -m rle.assets
       - run: uv run --locked python train.py
       - run: uv run --locked python evaluate_nli.py
