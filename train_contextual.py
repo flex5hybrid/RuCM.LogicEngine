@@ -23,6 +23,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 from rle.argotario import LABELS, records
 from rle.assets import FILES, ROOT, fetch, verified
 from rle.calibration import select_threshold
+from rle.contrastive import argument_parts, grouped_batches, matched_pairs
 
 MODEL = "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli"
 REVISION = "0a71e92a985b6e1ad1828cf67ce9c459639c1dca"
@@ -84,16 +85,22 @@ def prepare():
     # Binary positives have unknown subtype. Repeating typed training records
     # balances their influence without duplicating any development record.
     held = {" ".join(text.casefold().split()) for text, _, _ in [*dev, *calibration]}
-    training = [
-        row for row in [*train * 2, *binary_rows()]
-        if " ".join(row[0].casefold().split()) not in held
-        and 1 <= len(row[0]) <= 1000
-    ]
+    def allowed(row):
+        return " ".join(row[0].casefold().split()) not in held and 1 <= len(row[0]) <= 1000
+
+    # Rank only the independently labeled synthetic source, not arbitrary
+    # Argotario examples or any held-out data.
+    binary = [row for row in binary_rows() if allowed(row)]
+    typed_training = [row for row in train * 2 if allowed(row)]
+    training = binary + typed_training
+    pairs = matched_pairs(binary)
+    if not pairs:
+        raise ValueError("no unambiguous synthetic contrastive neighbors")
     if {y for _, y, _ in dev} != set(range(len(LABELS))):
         raise ValueError("typed development split is missing a class")
     if {y for _, y, _ in train} != set(range(len(LABELS))):
         raise ValueError("typed training split is missing a class")
-    return training, dev, calibration
+    return training, dev, calibration, pairs
 
 
 def joint_log_probs(logits):
@@ -103,15 +110,32 @@ def joint_log_probs(logits):
 
 
 def partial_loss(logits, targets):
-    # Binary-only positive records must not reinforce an arbitrary subtype.
+    # Higher cost for mistaking sound arguments for fallacies.
+    weights = logits.new_tensor([2.0, 1.0])
     binary_loss = torch.nn.functional.cross_entropy(
-        logits[:, :2], (targets != 0).long()
+        logits[:, :2], (targets != 0).long(), weight=weights
     )
     typed = targets > 0
     subtype_loss = torch.nn.functional.cross_entropy(
         logits[:, 2:], (targets - 1).clamp_min(0), reduction="none"
     )
     return binary_loss + (subtype_loss * typed).sum() / typed.sum().clamp_min(1)
+
+
+def ranking_loss(logits, pairs):
+    if not pairs:
+        return logits[:, :2].sum() * 0
+    indices = torch.tensor(pairs, dtype=torch.long, device=logits.device)
+    scores = logits[:, 1] - logits[:, 0]
+    return torch.nn.functional.softplus(scores[indices[:, 0]] - scores[indices[:, 1]]).mean()
+
+
+def tokenize_arguments(tokenizer, texts, **kwargs):
+    parts = [argument_parts(text) for text in texts]
+    return tokenizer(
+        [a for a, _ in parts], text_pair=[b for _, b in parts],
+        return_token_type_ids=False, **kwargs,
+    )
 
 
 def decide(probabilities, positive_threshold=0.7, negative_threshold=0.3):
@@ -160,7 +184,7 @@ def external_evaluate(model, rows, tokenizer, device, batch_size, training, thre
         if (
             not 1 <= len(text) <= 1000
             or " ".join(text.casefold().split()) in known
-            or len(tokenizer.encode(text, truncation=False)) > MAX_LENGTH
+            or len(tokenize_arguments(tokenizer, [text], truncation=False)["input_ids"][0]) > MAX_LENGTH
         ):
             continue
         retained.append((index, row))
@@ -192,10 +216,9 @@ def external_evaluate(model, rows, tokenizer, device, batch_size, training, thre
 def batches(rows, tokenizer, device, batch_size):
     for start in range(0, len(rows), batch_size):
         batch = rows[start:start + batch_size]
-        enc = tokenizer(
-            [row[0] for row in batch], padding=True, truncation=True,
+        enc = tokenize_arguments(
+            tokenizer, [row[0] for row in batch], padding=True, truncation=True,
             max_length=MAX_LENGTH, return_tensors="pt",
-            return_token_type_ids=False,
         )
         yield (
             {name: value.to(device) for name, value in enc.items()},
@@ -245,9 +268,9 @@ def export(model, tokenizer, output):
 
     model = model.cpu().eval()
     wrapper = Wrapper(model).eval()
-    example = tokenizer(
-        ["A premise and a conclusion.", "Посылка и заключение."],
-        padding=True, return_tensors="pt", return_token_type_ids=False,
+    example = tokenize_arguments(
+        tokenizer, ["A premise, therefore a conclusion.", "Вывод, потому что есть посылка."],
+        padding=True, return_tensors="pt",
     )
     names = ["input_ids", "attention_mask"]
     path = output / "contextual.onnx"
@@ -286,7 +309,7 @@ def main():
     np.random.seed(SEED)
     torch.manual_seed(SEED)
     torch.set_num_threads(args.threads)
-    train, dev, calibration = prepare()
+    train, dev, calibration, pairs = prepare()
     tokenizer = AutoTokenizer.from_pretrained(
         MODEL, revision=REVISION, trust_remote_code=False,
     )
@@ -297,14 +320,15 @@ def main():
     ).to(args.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5)
     for epoch in range(args.epochs):
-        random.shuffle(train)
         model.train()
         total = 0.0
-        for step, (enc, targets) in enumerate(
-            batches(train, tokenizer, args.device, args.batch_size), 1
+        for step, (batch, local_pairs) in enumerate(
+            grouped_batches(train, pairs, args.batch_size, random), 1
         ):
+            enc, targets = next(batches(batch, tokenizer, args.device, args.batch_size))
             optimizer.zero_grad(set_to_none=True)
-            loss = partial_loss(model(**enc).logits, targets)
+            logits = model(**enc).logits
+            loss = partial_loss(logits, targets) + 0.5 * ranking_loss(logits, local_pairs)
             if not torch.isfinite(loss):
                 raise ValueError("nonfinite training loss")
             loss.backward()
@@ -320,6 +344,10 @@ def main():
         "base_model": MODEL, "revision": REVISION, "labels": list(LABELS),
         "epochs": args.epochs, "seed": SEED, "max_length": MAX_LENGTH,
         "architecture": "factorized_binary_and_conditional_subtype",
+        "input_format": "explicit_premise_conclusion_pair_else_raw",
+        "negative_class_weight": 2.0,
+        "ranking_weight": 0.5,
+        "matched_training_pairs": dict(Counter(train[a][2] for a, _ in pairs)),
         "train_counts": dict(Counter(
             f"{lang}:{LABELS[y] if y >= 0 else 'untyped_fallacy'}"
             for _, y, lang in train

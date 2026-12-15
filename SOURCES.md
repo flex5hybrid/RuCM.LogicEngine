@@ -62,3 +62,13 @@ English and translated Russian copies of the same original stay together.
 Translated duplicate/conflicting rows are removed. Translated development and
 calibration are not native Russian annotation. Translation quality is not
 human verified. No generated translations are committed or published.
+
+Navyansh Singh, [Debiasing Logical Fallacy Detection for Real-World Robustness
+via Counterfactually Augmented Data](https://aclanthology.org/2026.acl-srw.30/)
+(ACL 2026), is the citation for the Navy0067 CC BY 4.0 synthetic dataset.
+The dataset has no explicit pair IDs and its card does not guarantee row
+order. The V4 ranking objective uses only mutually unique opposite-label
+lexical neighbors in the same language; these are approximate matches, not
+recovered ground-truth pair identities. Logistic pair ranking follows the
+established RankNet objective (Burges et al., 2005). No additional external
+training corpus or private data is introduced.

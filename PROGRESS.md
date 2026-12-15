@@ -291,3 +291,27 @@ requirements. Report Wilson upper bound for FPR to expose tiny negative sample
 limitations. Thresholds never automatically promote a model. Russian labels
 remain translated, not native. Full translated dev diagnostics are separate;
 external metrics remain development only. All new code and training await CI.
+
+
+## V3 results and V4 contrastive training
+
+Run 49622670953 completed successfully. NLLG EN fixed .7 threshold precision
+.9030, recall .8333, FPR .7547 (V2 .9124/.6174/.50). Translated NLLG RU
+subset: .85/.9444/1.0 (3 negatives); Saluteface EN .968/.7423/.20.
+Argotario EN six-class accuracy .3516, macro F1 .2855; RU translated .3077,
+.2270. Hasty generalization recall 2/11 in both languages; red herring zero.
+Calibration returned no feasible threshold in either language; at .7 EN
+40 TP/10 FP, 18 negatives, RU 40 TP/9 FP, 17 negatives. ONNX parity error
+2.38e-6. Reject promotion. Normal CI: 69 passed, 1 xfailed, 1 warning.
+
+V4 keeps the same data partitions and external diagnostics, adds conservative
+mutual lexical matching of opposite-label synthetic rows (source has no pair
+IDs), pair-preserving batches and pairwise logistic ranking loss, weighted
+binary CE (negative class weight 2), and explicit premise/conclusion pair
+encoding where one unambiguous supported connective is present. The latter
+is a heuristic input representation, not automatic formal proof. Ranking
+uses matched training examples only, no held-out or owner smoke examples.
+Negative cost and ranking weight .5 are fixed engineering choices, not tuned
+on external diagnostics. All three changes together prevent attribution of
+any change to one factor. Tests check matching, pair batch integrity and
+ranking gradient; new CI and metrics pending. No API/runtime change.

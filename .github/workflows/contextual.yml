@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/rle]
-    paths: [train_contextual.py, rle/argotario.py, rle/calibration.py, translate.py, .github/workflows/contextual.yml]
+    paths: [train_contextual.py, rle/argotario.py, rle/calibration.py, rle/contrastive.py, translate.py, .github/workflows/contextual.yml]
 permissions:
   contents: read
 concurrency:
@@ -32,6 +32,8 @@ jobs:
       - run: .context-venv/bin/python -m rle.argotario
       - name: Verify independent loss heads
         run: .context-venv/bin/python -c 'import torch; from train_contextual import partial_loss, joint_log_probs; x=torch.zeros(2,7,requires_grad=True); partial_loss(x,torch.tensor([-1,0])).backward(); assert torch.all(x.grad[:,2:]==0); assert torch.allclose(joint_log_probs(x).exp().sum(-1),torch.ones(2))'
+      - name: Verify ranking gradient
+        run: .context-venv/bin/python -c 'import torch; from train_contextual import ranking_loss; x=torch.zeros(2,7,requires_grad=True); ranking_loss(x,[(0,1)]).backward(); assert x.grad[0,1]>0 and x.grad[1,1]<0; assert torch.all(x.grad[:,2:]==0); assert ranking_loss(torch.tensor([[0.,-2.],[0.,2.]]),[(0,1)]) < ranking_loss(torch.zeros(2,2),[(0,1)])'
       - name: Train contextual candidate and verify ONNX parity
         run: .context-venv/bin/python train_contextual.py --device cpu --threads 2 --epochs 3 --export
       - uses: actions/upload-artifact@v4
