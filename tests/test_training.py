@@ -38,3 +38,23 @@ def test_checksum(tmp_path, monkeypatch):
     (tmp_path / "model.onnx").write_bytes(b"bad")
     with pytest.raises(ValueError):
         verified("model.onnx")
+
+
+def test_external_pairs():
+    from evaluate_nli import records
+
+    ru = list(records("ru"))
+    assert len(ru) == 307
+    assert {r[2] for r in ru} == {"entailment", "not_entailment"}
+    assert {r[2] for r in records("en")} == {"entailment", "contradiction", "neutral"}
+
+
+def test_original_logits_preserved():
+    from rle.engine import Encoder, session
+
+    encoder = Encoder()
+    original = session(verified("model.onnx"))
+    inputs = encoder.inputs(encoder.tokenizer.encode("Кот спит.", "Кот не спит.").ids)
+    np.testing.assert_allclose(
+        original.run(None, inputs)[0], encoder.nli.run(["logits"], inputs)[0], atol=1e-4
+    )

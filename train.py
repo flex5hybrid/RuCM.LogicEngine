@@ -5,13 +5,13 @@ from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq
-from onnx import TensorProto, checker, numpy_helper, save
+from onnx import TensorProto, checker, load, numpy_helper, save
 from onnx import helper as h
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report
 
 from rle.assets import ROOT, verified
-from rle.engine import Engine, Request, features, normalize
+from rle.engine import Encoder, Engine, Request, normalize
 
 
 def rows():
@@ -78,7 +78,32 @@ def clean(source):
         yield split, lang, label, text
 
 
+def export_encoder():
+    model = load(verified("model.onnx"))
+    source = model.graph.node[-4]
+    if source.op_type != "Gather" or model.opset_import[0].version != 11:
+        raise ValueError("unexpected encoder layout")
+    model.graph.node.append(
+        h.make_node("ReduceMean", [source.input[0]], ["pooled"], axes=[1], keepdims=0)
+    )
+    model.graph.output.append(
+        h.make_tensor_value_info("pooled", TensorProto.FLOAT, [None, 384])
+    )
+    save(model, ROOT / "encoder.onnx")
+
+
 def fit(data):
+    export_encoder()
+    encoder = Encoder()
+    vectors = {
+        t: encoder.vector(t) for part, _, _, t in data if part in ("train", "cal")
+    }
+    del encoder
+    train = np.stack([vectors[t][-384:] for part, _, _, t in data if part == "train"])
+    scale_vector = np.ones(8576)
+    scale_vector[-384:] = 1 / (np.maximum(train.std(axis=0), 0.01) * np.sqrt(384))
+    center = np.zeros(8576)
+    center[-384:] = train.mean(axis=0)
     weights = []
     biases = []
     for positive in ["claim", "fallacy"]:
@@ -86,21 +111,29 @@ def fit(data):
         def sample(split, positive=positive):
             examples = [
                 (
-                    features(t),
+                    (vectors[t] - center) * scale_vector,
                     int(y != "non_claim" if positive == "claim" else y == "fallacy"),
                 )
                 for part, _, y, t in data
                 if part == split and (positive == "claim" or y != "non_claim")
             ]
             x, y = zip(*examples)
-            return np.stack(x), np.array(y)
+            matrix = np.stack(x)
+            if positive == "fallacy":
+                # Preserve the lexical head after failed transfer on external negatives.
+                matrix[:, 8192:] = 0
+            return matrix, np.array(y)
 
-        clf = LogisticRegression(alpha=0.125, class_weight="balanced").fit(*sample("train"))
+        clf = LogisticRegression(alpha=0.125, class_weight="balanced").fit(
+            *sample("train")
+        )
         x, y = sample("cal")
         platt = LogisticRegression().fit(clf.decision_function(x)[:, None], y)
         scale = platt.coef_[0, 0]
-        weights.append(clf.coef_[0] * scale)
-        biases.append(clf.intercept_[0] * scale + platt.intercept_[0])
+        weights.append(clf.coef_[0] * scale * scale_vector)
+        biases.append(
+            clf.intercept_[0] * scale + platt.intercept_[0] - center @ weights[-1]
+        )
 
     def info(name, n):
         return h.make_tensor_value_info(name, TensorProto.FLOAT, [None, n])
@@ -111,7 +144,7 @@ def fit(data):
             h.make_node("Sigmoid", ["z"], ["p"]),
         ],
         "rle",
-        [info("x", 8192)],
+        [info("x", 8576)],
         [info("p", 2)],
         [
             numpy_helper.from_array(np.array(weights, dtype="f").T, "w"),
@@ -119,6 +152,7 @@ def fit(data):
         ],
     )
     model = h.make_model(graph, opset_imports=[h.make_opsetid("", 17)], ir_version=9)
+
     checker.check_model(model)
     save(model, ROOT / "heads.onnx")
 
@@ -166,7 +200,14 @@ def evaluate(data, engine):
 
 
 if __name__ == "__main__":
-    data = list(clean(rows()))
+    data = list(
+        clean(
+            sorted(
+                rows(),
+                key=lambda r: ["train", "cal", "test", "external"].index(r[0]),
+            )
+        )
+    )
     fit(data)
     scores = evaluate(data, Engine())
     Path("metrics.json").write_text(json.dumps(scores, indent=2) + "\n")

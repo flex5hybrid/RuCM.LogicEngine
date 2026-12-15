@@ -10,6 +10,16 @@ NLI = (
     + "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli/resolve/0a71e92a985b6e1ad1828cf67ce9c459639c1dca/onnx/"
 )
 FILES = {
+    "terra.zip": (
+        HF
+        + "datasets/RussianNLP/russian_super_glue/resolve/53cb9d7f38b34c308a2eea3f4797f9edc7947d8b/data/TERRa.zip",
+        "fc7320210b5b6f7087615f13558868de55f46d5e0e365d9d82968c66e6e0dba7",
+    ),
+    "snli.parquet": (
+        HF
+        + "datasets/stanfordnlp/snli/resolve/cdb5c3d5eed6ead6e5a341c8e56e669bb666725b/plain_text/validation-00000-of-00001.parquet",
+        "00f5ed8deaed007fef3022f0215b287efbab815b1bb31ac3f3ff4f4129d41ffe",
+    ),
     "model.onnx": (
         NLI + "model.onnx",
         "79f8cda2b1230585a95ea0514a6f1bd21c5c986ba0529bb3261213a3e195fa6e",

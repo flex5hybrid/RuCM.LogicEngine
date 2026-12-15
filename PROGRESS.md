@@ -41,3 +41,20 @@ RU no context p50/p95 2.07/2.93 ms, EN 2.03/2.68 ms,
 RU one pair 8.04/8.63 ms, EN 7.39/7.81 ms. Peak RSS 1189224 KiB.
 Saved baseline model and metrics for rollback. Next: multilingual transfer,
 real loopback HTTP measurement and rollback rehearsal. No Docker socket access.
+
+## Shared encoder and external NLI evaluation
+
+python train.py, python evaluate_nli.py and pytest -q --tb=short on Windows
+(23 passed, one deprecation warning). Candidate on Debian reproduced metrics
+and both model hashes followed by 21 earlier tests. Encoder SHA256
+df1dc2ed7355bf15ff5dbdb21af246e14b17738dbb621bf4f67367bb36c55068.
+MiniLM mean pooling now informs claim detection. Rejected adding pooled
+features to fallacy scoring after external English FPR rose to 47.2%,
+then 58.5% with pair-held calibration. Restored lexical fallacy scoring.
+NLLG is development validation after these observations, not a blind test.
+TERRa validation coverage 43.3%, macro F1 .363 (binary entailment).
+SNLI validation stride 30 coverage 46.2%, macro F1 .515 (three classes).
+python http_bench.py, ephemeral loopback with HTTP keepalive, 30 measured
+after one warmup, i7-6700, process peak RSS 1185584 KiB. RU p95 64/84/92 ms
+and EN 64/84/96 ms for 0/1/2 short pairs. Next: expand RU training and
+verify fail-closed model loading and rollback.

@@ -77,11 +77,29 @@ def guard(text):
     return None
 
 
-class Engine:
+class Encoder:
     def __init__(self):
-        self.heads = session(ROOT / "heads.onnx")
         self.tokenizer = Tokenizer.from_file(str(verified("tokenizer.json")))
-        self.nli = session(verified("model.onnx"))
+        self.nli = session(ROOT / "encoder.onnx")
+
+    @staticmethod
+    def inputs(ids):
+        tokens = np.asarray([ids], dtype=np.int64)
+        return {"input_ids": tokens, "attention_mask": np.ones_like(tokens)}
+
+    def vector(self, text):
+        text = normalize(text)
+        ids = self.tokenizer.encode(text).ids
+        if len(ids) > 256:
+            ids = ids[:255] + ids[-1:]
+        hidden = self.nli.run(["pooled"], self.inputs(ids))[0][0]
+        return np.concatenate([features(text), hidden])
+
+
+class Engine(Encoder):
+    def __init__(self):
+        super().__init__()
+        self.heads = session(ROOT / "heads.onnx")
 
     def pair(self, index, a, b):
         enc = self.tokenizer.encode(a, b)
@@ -91,13 +109,7 @@ class Engine:
         if len(enc.ids) > 256:
             reason = "length"
         else:
-            logits = self.nli.run(
-                None,
-                {
-                    "input_ids": np.array([enc.ids], dtype=np.int64),
-                    "attention_mask": np.array([enc.attention_mask], dtype=np.int64),
-                },
-            )[0][0]
+            logits = self.nli.run(["logits"], self.inputs(enc.ids))[0][0]
             p = np.exp(logits - logits.max())
             scores = dict(
                 zip(
@@ -118,7 +130,7 @@ class Engine:
         )
 
     def analyze(self, q: Request) -> Report:
-        pc, pf = self.heads.run(None, {"x": features(q.text)[None, :]})[0][0]
+        pc, pf = self.heads.run(None, {"x": self.vector(q.text)[None, :]})[0][0]
 
         def prediction(p, yes, no, blocked=False):
             label = (
@@ -134,7 +146,10 @@ class Engine:
 
         claim = prediction(pc, "claim", "non_claim")
         fallacy = prediction(
-            pf, "fallacy", "no_fallacy", claim.label != "claim" or bool(guard(q.text))
+            pf,
+            "fallacy",
+            "no_fallacy",
+            claim.label != "claim" or bool(guard(q.text)),
         )
         return Report(
             claim=claim,
