@@ -77,3 +77,22 @@ environment after downloading assets; unset it to restore MiniLM. Startup fails
 if selected assets cannot be verified. The report includes `nli_model_id`.
 No default backend change or deployment on the home server is authorized by
 these instructions. Measure quality, latency and memory before enabling it.
+
+
+## Проверка формального логического следования
+
+POST /v1/infer и CLI `rle infer` принимают явно заданные посылки и заключение
+в конъюнктивной нормальной форме. Допустимо от 0 до 64 дизъюнкций посылок,
+от 1 до 64 дизъюнкций заключения, до 8 литералов в каждой. Например:
+
+```sh
+echo '{"premises":[["!a","b"],["b"]],"conclusion":[["a"]]}' | uv run --locked rle infer
+```
+
+Результат — invalid, контрпример a=false, b=true. Это строгая проверка ошибки
+утверждения следствия для данной формализации. Возможны valid (следует),
+invalid (не следует, возвращается контрмодель), inconsistent_premises
+(посылки несовместимы) и unknown (решатель не завершил проверку).
+На каждую из двух проверок выделено до 250 мс. Контрмодель удовлетворяет
+всем посылкам, но опровергает заключение. Формализация естественного языка
+по-прежнему выполняется отдельно; NLI-кандидаты не считаются доказательством.

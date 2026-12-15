@@ -167,3 +167,24 @@ results, and smoke-tests the selected backend through Engine.analyze. The
 default path remains MiniLM. Added routing and fail-closed configuration tests.
 The CI run and model comparison are pending; no target-host measurement has
 been made for this candidate.
+
+
+## Verified NLI diagnosis and explicit inference
+
+GitHub Actions push run 49611922314 at d7b88fb completed successfully
+(42 tests, one existing warning; lint, both ONNX models, Docker smoke checks).
+RCB: MiniLM raw argmax misses 28 of 30 contradictions; the two remaining
+correct argmax decisions are suppressed by context guards. Original vs
+derived MiniLM logits match exactly on 219 eligible RCB pairs and 331 SNLI
+pairs. Removing guards or lowering thresholds alone cannot solve this.
+Macro F1 (raw / guarded): RCB MiniLM .2302/.1288, DeBERTa .3465/.1921;
+TERRa guarded .3628 vs .3769; SNLI guarded .5154 vs .4040.
+The optional model is operational, not sufficiently reliable to promote.
+Keep MiniLM default; no automatic actions. CI comparisons are not blind tests.
+
+Added a separate explicit CNF inference endpoint and CLI with actual
+countermodels, separate inconsistent-premises status, and bounded Z3 checks.
+Tests cover modus ponens/tollens, affirming the consequent, denying the
+antecedent, multi-clause conclusions, tautologies and countermodel validity.
+No claim that natural-language text is automatically formalized.
+New tests are pending CI at the time of this entry.

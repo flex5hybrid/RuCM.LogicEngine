@@ -133,3 +133,14 @@ def test_review(client, tmp_path, monkeypatch):
         "overturn",
     ]
     assert client.get("/v1/review/" + str(uuid4()), headers=headers).json() == []
+
+
+def test_infer_http(client):
+    argument = {"premises": [["!a", "b"], ["b"]], "conclusion": [["a"]]}
+    response = client.post("/v1/infer", json=argument)
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "invalid", "countermodel": {"a": False, "b": True}
+    }
+    argument["conclusion"] = []
+    assert client.post("/v1/infer", json=argument).status_code == 422

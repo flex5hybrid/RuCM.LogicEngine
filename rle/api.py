@@ -15,7 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 from .assets import ROOT
 from .engine import Engine, Report, Request
-from .formal import Formula, check
+from .formal import Argument, Formula, check, infer
 
 
 @asynccontextmanager
@@ -55,6 +55,7 @@ def health():
 
 
 app.post("/v1/check")(check)
+app.post("/v1/infer")(infer)
 
 
 @app.post("/v1/analyze")
@@ -135,7 +136,7 @@ def review(event: Event, authorization: str = Header(default="")) -> Receipt:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["serve", "check", "analyze"])
+    parser.add_argument("command", choices=["serve", "check", "infer", "analyze"])
     args = parser.parse_args()
     if args.command == "serve":
         import uvicorn
@@ -155,6 +156,8 @@ def main():
     try:
         if args.command == "check":
             result = check(Formula.model_validate_json(payload))
+        elif args.command == "infer":
+            result = infer(Argument.model_validate_json(payload))
         else:
             request = Request.model_validate_json(payload)
             result = Engine().analyze(request)
