@@ -1,6 +1,7 @@
 from typing import Annotated, Literal
-from pydantic import BaseModel, Field
+
 import z3
+from pydantic import BaseModel, Field
 
 Atom = Annotated[str, Field(pattern=r"^!?[A-Za-z][A-Za-z0-9_]{0,31}$")]
 Clause = Annotated[list[Atom], Field(min_length=1, max_length=8)]

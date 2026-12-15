@@ -1,0 +1,174 @@
+import csv
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+import pyarrow.parquet as pq
+from onnx import TensorProto, checker, numpy_helper, save
+from onnx import helper as h
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report
+
+from rle.assets import ROOT, verified
+from rle.engine import Engine, Request, features, normalize
+
+
+def rows():
+    for line in Path("examples.tsv").read_text("utf8").splitlines():
+        split, lang, label, texts = line.split("\t")
+        for text in texts.split("|"):
+            yield split, lang, label, text
+    pairs = pq.read_table(verified("pairs.parquet"), use_threads=False)
+    assert pairs.column_names == ["text", "label"] and len(pairs) == 1406
+    for r in pairs.to_pylist():
+        yield (
+            "train",
+            "en",
+            {"valid": "no_fallacy", "fallacy": "fallacy"}[r["label"]],
+            r["text"],
+        )
+    translated = dict(
+        line.split("\t")
+        for line in Path("translations.tsv").read_text("utf8").splitlines()
+    )
+    with verified("em.tsv").open(encoding="utf8", newline="") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            assert r["fallacy_final"] in {
+                "none",
+                "ad hominem",
+                "ad populum",
+                "circular claim",
+                "false causality",
+                "faulty generalization",
+            }
+            if r["id_gen"] == "-1" and r["id_ori"] in translated:
+                yield (
+                    "external",
+                    "ru",
+                    "no_fallacy" if r["fallacy_final"] == "none" else "fallacy",
+                    translated.pop(r["id_ori"]),
+                )
+            yield (
+                "external",
+                "en",
+                "no_fallacy" if r["fallacy_final"] == "none" else "fallacy",
+                r["argument"],
+            )
+    assert not translated
+
+
+def clean(source):
+    seen = {}
+    for split, lang, label, text in source:
+        text = normalize(text)
+        if not 1 <= len(text) <= 1000:
+            continue
+        s = re.sub(r"\W+", " ", text).strip()
+        grams = {s[i : i + 5] for i in range(max(1, len(s) - 4))}
+        if any(
+            len(grams & g) >= 0.8 * max(len(grams), len(g))
+            for group, items in seen.items()
+            if group != split
+            for g in items
+            if 0.8 * len(g) <= len(grams) <= 1.25 * len(g)
+        ):
+            continue
+        seen.setdefault(split, []).append(grams)
+        yield split, lang, label, text
+
+
+def fit(data):
+    weights = []
+    biases = []
+    for positive in ["claim", "fallacy"]:
+
+        def sample(split, positive=positive):
+            examples = [
+                (
+                    features(t),
+                    int(y != "non_claim" if positive == "claim" else y == "fallacy"),
+                )
+                for part, _, y, t in data
+                if part == split and (positive == "claim" or y != "non_claim")
+            ]
+            x, y = zip(*examples)
+            return np.stack(x), np.array(y)
+
+        clf = LogisticRegression(alpha=0.125, class_weight="balanced").fit(*sample("train"))
+        x, y = sample("cal")
+        platt = LogisticRegression().fit(clf.decision_function(x)[:, None], y)
+        scale = platt.coef_[0, 0]
+        weights.append(clf.coef_[0] * scale)
+        biases.append(clf.intercept_[0] * scale + platt.intercept_[0])
+
+    def info(name, n):
+        return h.make_tensor_value_info(name, TensorProto.FLOAT, [None, n])
+
+    graph = h.make_graph(
+        [
+            h.make_node("Gemm", ["x", "w", "b"], ["z"]),
+            h.make_node("Sigmoid", ["z"], ["p"]),
+        ],
+        "rle",
+        [info("x", 8192)],
+        [info("p", 2)],
+        [
+            numpy_helper.from_array(np.array(weights, dtype="f").T, "w"),
+            numpy_helper.from_array(np.array(biases, dtype="f"), "b"),
+        ],
+    )
+    model = h.make_model(graph, opset_imports=[h.make_opsetid("", 17)], ir_version=9)
+    checker.check_model(model)
+    save(model, ROOT / "heads.onnx")
+
+
+def evaluate(data, engine):
+    result = {}
+    for split, lang in [
+        ("test", "ru"),
+        ("test", "en"),
+        ("external", "en"),
+        ("external", "ru"),
+    ]:
+        cases = [
+            (y, engine.analyze(Request(text=t, language=lang)))
+            for part, l, y, t in data
+            if (part, l) == (split, lang)
+        ]
+        for task, pos, neg in [
+            ("claim", "claim", "non_claim"),
+            ("fallacy", "fallacy", "no_fallacy"),
+        ]:
+            if task == "claim" and split == "external":
+                continue
+            truth, pred = zip(
+                *[
+                    (
+                        ("claim" if y != "non_claim" else y) if task == "claim" else y,
+                        getattr(out, task).label,
+                    )
+                    for y, out in cases
+                    if task == "claim" or y != "non_claim"
+                ]
+            )
+            result[f"{split}-{lang}-{task}"] = {
+                "n": len(pred),
+                "abstentions": pred.count("abstain"),
+                "coverage": 1 - pred.count("abstain") / len(pred),
+                "fpr": sum(y == neg and p == pos for y, p in zip(truth, pred))
+                / truth.count(neg),
+                "metrics": classification_report(
+                    truth, pred, labels=[neg, pos], output_dict=True, zero_division=0
+                ),
+            }
+    return result
+
+
+if __name__ == "__main__":
+    data = list(clean(rows()))
+    fit(data)
+    scores = evaluate(data, Engine())
+    Path("metrics.json").write_text(json.dumps(scores, indent=2) + "\n")
+    for k, v in scores.items():
+        print(k, v["n"], v["coverage"], v["fpr"], v["metrics"]["macro avg"]["f1-score"])

@@ -1,0 +1,111 @@
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from rle import api
+from rle.client import discord_public
+from rle.engine import Request, guard
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(api.app) as c:
+        yield c
+
+
+def test_api(client):
+    assert client.get("/health").json()["ready"]
+    assert (
+        client.post("/v1/check", json={"clauses": [["a"], ["!a"]]}).json()["status"]
+        == "unsat"
+    )
+    assert (
+        client.post("/v1/analyze", json={"text": " ", "language": "en"}).status_code
+        == 422
+    )
+    assert client.post("/v1/analyze", content="a" * 65537).status_code == 413
+    with pytest.raises(ValueError):
+        Request(text="a", language="en", context=["a"] * 9)
+
+
+@pytest.mark.parametrize(
+    "a,b,lang",
+    [
+        ("The door is open.", "The door is closed.", "en"),
+        ("Кот спит.", "Кот не спит.", "ru"),
+    ],
+)
+def test_pair(client, a, b, lang):
+    r = client.post(
+        "/v1/analyze", json={"text": b, "language": lang, "context": ["other", a, a]}
+    ).json()
+    assert [p["index"] for p in r["pairs"]] == [1, 2]
+    p = r["pairs"][0]
+    assert p["hypothesis_span"] == [0, len(b)]
+    assert sum(p["scores"].values()) == pytest.approx(1)
+    assert r["mode"] == "shadow"
+    print(lang, p["scores"])
+
+
+@pytest.mark.parametrize(
+    "text,reason",
+    [
+        ("Я передумал", "revision"),
+        ("I changed my mind", "revision"),
+        ("вчера", "context"),
+        ("just kidding", "irony"),
+        ("«да»", "quotation"),
+    ],
+)
+def test_guard(text, reason):
+    assert guard(text) == reason
+
+
+def test_caution(client):
+    q = {"text": "Теперь я передумал", "language": "ru", "context": ["Да"]}
+    assert (
+        client.post("/v1/analyze", json=q).json()["pairs"][0]["candidate"] == "abstain"
+    )
+
+
+def test_discord(client):
+    calls = []
+
+    def mock(req):
+        calls.append(req.content)
+        return httpx.Response(
+            200,
+            json=client.post(
+                req.url.path,
+                content=req.content,
+                headers={"content-type": "application/json"},
+            ).json(),
+        )
+
+    with httpx.Client(
+        base_url="http://localhost", transport=httpx.MockTransport(mock)
+    ) as c:
+        msg = {"channel_id": "room", "content": "Hello", "author": {"id": "secret"}}
+        opts = {"authorized": True, "informed": True, "public_channels": {"room"}}
+        assert discord_public(msg, "en", c, **opts) is None
+        msg["guild_id"] = "guild"
+        assert discord_public(msg, "en", c) is None
+        assert discord_public(msg, "en", c, **opts).mode == "shadow"
+        assert len(calls) == 1 and b"secret" not in calls[0]
+
+
+def test_review(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "ROOT", tmp_path)
+    monkeypatch.setenv("RLE_REVIEW_KEY", "k" * 32)
+    event = {"case": str(uuid4()), "reason": "context", "action": "open"}
+    assert client.post("/v1/review", json=event).status_code == 403
+    for i, action in enumerate(["open", "confirm", "appeal", "overturn", "appeal"]):
+        event["action"] = action
+        res = client.post(
+            "/v1/review", json=event, headers={"Authorization": "Bearer " + "k" * 32}
+        )
+        assert res.status_code == (409 if i == 4 else 200)
+        if i < 4:
+            assert res.json()["sequence"] == i + 1

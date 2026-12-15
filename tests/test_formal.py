@@ -1,5 +1,6 @@
-from rle.formal import Formula, check
 import pytest
+
+from rle.formal import Formula, check
 
 
 def test_core():
