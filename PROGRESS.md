@@ -22,7 +22,7 @@ Next: CI build, operations guide, independent native data and target checks.
 
 - [x] Linux CI [49598809138](https://github.com/flex5hybrid/RuCM.LogicEngine/actions/runs/49598809138) passed at ac5f7bf, including dependency metadata checks, training, tests and Docker build.
 - [x] Local pytest -q --tb=short after stronger bilingual assertions → 21 passed, one deprecation warning. API, deployment and recovery guide in OPERATIONS.md.
-- [ ] Verify container HTTP smoke job on current revision.
+- [x] gh pr checks 1 --watch --interval 10 passed for d4118e3 (push 49599185494 and PR 49599205359). Docker Compose started successfully, health, Russian NLI and unsat HTTP checks passed. Draft https://github.com/flex5hybrid/RuCM.LogicEngine/pull/1. Local heads.onnx SHA256 d1ca63a2976dc4c1c83d7d244b79f03122cd3ee3294aa44ab9be9e4f520be943.
 - [ ] Target host CPU/RSS and rollback rehearsal. Restore noninteractive ssh homeserver authentication first. No host configuration changes.
 - [ ] Obtain rights-cleared native RU fallacy data and independent claim/NLI evaluation. Expand bilingual supervision and revalidate on fresh held-out sources. Current external results preclude acceptance.
 - [ ] Verify upstream notices before bundling any assets. No weights redistributed.
