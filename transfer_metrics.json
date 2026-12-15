@@ -1,0 +1,40 @@
+{
+  "model_id": "b08b055ceaa85c30cfe14868f6823cb905cb351c5cb0a7c05d742c0aa45ae089",
+  "n": 1000,
+  "excluded_as_abstentions": 14,
+  "abstentions": 627,
+  "coverage": 0.373,
+  "fpr": 0.18867924528301888,
+  "metrics": {
+    "no_fallacy": {
+      "precision": 0.16556291390728478,
+      "recall": 0.2358490566037736,
+      "f1-score": 0.19455252918287938,
+      "support": 106.0
+    },
+    "fallacy": {
+      "precision": 0.9099099099099099,
+      "recall": 0.22595078299776286,
+      "f1-score": 0.36200716845878134,
+      "support": 894.0
+    },
+    "micro avg": {
+      "precision": 0.6085790884718498,
+      "recall": 0.227,
+      "f1-score": 0.3306627822286963,
+      "support": 1000.0
+    },
+    "macro avg": {
+      "precision": 0.5377364119085973,
+      "recall": 0.23089991980076824,
+      "f1-score": 0.27827984882083034,
+      "support": 1000.0
+    },
+    "weighted avg": {
+      "precision": 0.8310091283336317,
+      "recall": 0.227,
+      "f1-score": 0.34425697669553573,
+      "support": 1000.0
+    }
+  }
+}

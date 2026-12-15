@@ -1,0 +1,52 @@
+name: validate
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.18"
+      - run: uv sync --locked --python 3.12.12
+      - run: uv pip check
+      - run: uv run --locked pip-licenses --fail-on UNKNOWN
+      - run: uv run --locked ruff check rle tests train.py bench.py http_bench.py evaluate_nli.py translate.py evaluate_transfer.py corpora.py validate.py audit_nli.py train_contextual.py
+      - run: uv run --locked python -m rle.assets
+      - run: uv run --locked python train.py
+      - run: uv run --locked python evaluate_nli.py
+      - run: uv run --locked python validate.py
+      - run: uv run --locked pytest -q
+      - run: uv run --locked python audit_nli.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nli-audit
+          path: data/nli_audit.json
+      - name: Validate optional DeBERTa backend
+        timeout-minutes: 15
+        run: |
+          uv run --locked python -m rle.nli
+          uv run --locked python audit_nli.py --deberta --output data/nli_comparison.json
+          RLE_NLI_BACKEND=deberta uv run --locked python -c 'from rle.engine import Engine, Request; from rle.nli import DebertaNLI; r = Engine().analyze(Request(language="ru", text="Кот не спит.", context=["Кот спит."])); assert r.nli_model_id == DebertaNLI.model_id and abs(sum(r.pairs[0].scores.values()) - 1) < 1e-5'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nli-comparison
+          path: data/nli_comparison.json
+          if-no-files-found: ignore
+      - run: docker compose config -q && docker compose build
+      - run: |
+          docker compose up -d --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8765/health | jq -e '.ready and .mode=="shadow"'
+          curl -fsS http://127.0.0.1:8765/v1/analyze -H 'Content-Type: application/json' -d '{"language":"ru","text":"Кот не спит.","context":["Кот спит."]}' | jq -e '.pairs[0].candidate=="contradiction"'
+          curl -fsS http://127.0.0.1:8765/v1/check -H 'Content-Type: application/json' -d '{"clauses":[["x"],["!x"]]}' | jq -e '.status=="unsat"'
+          curl -fsS http://127.0.0.1:8765/v1/infer -H 'Content-Type: application/json' -d '{"premises":[["!a","b"],["b"]],"conclusion":[["a"]]}' | jq -e '.status=="invalid" and .countermodel.a==false and .countermodel.b==true'
+      - if: failure()
+        run: docker compose logs --tail 40
+      - if: always()
+        run: docker compose down

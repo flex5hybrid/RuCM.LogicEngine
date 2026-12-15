@@ -1,0 +1,14 @@
+.bin/
+.tools/
+.python/
+.cache/
+.venv/
+*.zip
+*.egg-info/
+__pycache__/
+.pytest_cache/
+data/
+build/
+.ruff_cache/
+
+.context-venv/

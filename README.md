@@ -2,7 +2,34 @@
 
 Local-first Russian/English argument analysis service for RuCM Community AI and other clients.
 
-**Status:** project specification; implementation and model validation are not yet complete.
+**Status:** 0.1.0 development build. Shadow use only. The binary classifier misses many errors. See [measurements](metrics.json), [sources](SOURCES.md), [operations and API](OPERATIONS.md) and [release gates](PROGRESS.md).
+
+### Quick start
+
+From the project directory with uv 0.9.18 on x86-64:
+
+```sh
+uv sync --locked --python 3.12.12
+uv run --locked python -m rle.assets
+OPENBLAS_NUM_THREADS=1 uv run --locked python train.py
+uv run --locked pytest -q
+uv run --locked rle serve
+```
+
+The initial download includes a 428 MB model. Subsequent inference is offline. Keep the service on loopback. English and Russian are accepted. Model quality differs by language. No Discord listener is installed.
+
+The wheel contains the service code. Prepare the model bundle from this checkout first, then point `RLE_DATA` at its directory. Startup checks the encoder, tokenizer and classifier digests. After upgrading from the initial 0.1.0 snapshot, regenerate the bundle in a fresh directory. Do not mix the original heads with the new encoder.
+
+### Validation
+
+* [Fallacy and claim metrics](metrics.json) include abstentions in recall. The English NLLG set has 894 positives in 1,000 examples. Precision at that prevalence should not be extrapolated to a chat stream. The short translated subset and in-project claim examples are diagnostic only.
+* [NLI metrics](nli_metrics.json) use Russian TERRa and English SNLI. Their label sets differ. Russian not-entailment can also mean neutral.
+* `uv run --locked python evaluate_transfer.py` translates the entire NLLG evaluation set locally with OPUS-MT, then scores the frozen model. See [the full Russian transfer report](transfer_metrics.json). This optional diagnostic downloads approximately 115 MB on first use. Unusable translations and overlap exclusions count as abstentions. Translation can alter meaning. No translated evaluation rows enter training.
+* `uv run --locked python http_bench.py` measures short requests on an ephemeral loopback port. Target-host results and open acceptance items are in [PROGRESS.md](PROGRESS.md).
+
+### Быстрый старт
+
+Команды выше создают окружение Python 3.12, проверяют файлы, обучают классификаторы и запускают API на 127.0.0.1:8765. Примеры запросов и откат описаны в [инструкции](OPERATIONS.md). Модель выдаёт предположения для проверки человеком. Автоматические санкции и наблюдение за каналами отключены.
 
 ## Requirements
 
@@ -38,3 +65,13 @@ These are candidate sources, not a claim that all have compatible licenses or ha
 Require unit and integration tests, held-out Russian and English evaluation, per-class precision/recall, abstention and false-positive reporting, target-host resource and latency measurements, and reproducible deployment instructions. No claim of production readiness or guaranteed accuracy until verified.
 
 The engine assesses arguments, not people. A model prediction is not a proof.
+
+
+### Controlled-text formalization
+
+The shadow endpoint `POST /v1/formalize` and CLI `rle formalize` propose
+a bounded propositional abstraction from explicit bilingual, line-separated
+premises and conclusion. Z3 verifies that abstraction only. Optional
+bidirectional NLI alias hints require human confirmation and never change
+the symbolic result. Unsupported free-form arguments abstain. See
+[OPERATIONS.md](OPERATIONS.md) for syntax and limitations.

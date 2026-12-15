@@ -1,0 +1,97 @@
+{
+  "model_id": "b08b055ceaa85c30cfe14868f6823cb905cb351c5cb0a7c05d742c0aa45ae089",
+  "muserc-ru": {
+    "n": 200,
+    "alerts": 0,
+    "alert_rate": 0.0,
+    "abstentions": 9,
+    "coverage": 0.955,
+    "fpr": 0.07,
+    "metrics": {
+      "non_claim": {
+        "precision": 1.0,
+        "recall": 0.85,
+        "f1-score": 0.918918918918919,
+        "support": 100.0
+      },
+      "claim": {
+        "precision": 0.9339622641509434,
+        "recall": 0.99,
+        "f1-score": 0.9611650485436893,
+        "support": 100.0
+      },
+      "micro avg": {
+        "precision": 0.9633507853403142,
+        "recall": 0.92,
+        "f1-score": 0.9411764705882353,
+        "support": 200.0
+      },
+      "macro avg": {
+        "precision": 0.9669811320754718,
+        "recall": 0.9199999999999999,
+        "f1-score": 0.9400419837313041,
+        "support": 200.0
+      },
+      "weighted avg": {
+        "precision": 0.9669811320754718,
+        "recall": 0.92,
+        "f1-score": 0.9400419837313042,
+        "support": 200.0
+      }
+    }
+  },
+  "solutions-ru": {
+    "n": 98,
+    "alerts": 8,
+    "alert_rate": 0.08163265306122448,
+    "abstentions": 61,
+    "coverage": 0.37755102040816324
+  },
+  "solutions-en": {
+    "n": 98,
+    "alerts": 5,
+    "alert_rate": 0.05102040816326531,
+    "abstentions": 66,
+    "coverage": 0.326530612244898
+  },
+  "blind-en": {
+    "n": 183,
+    "alerts": 31,
+    "alert_rate": 0.16939890710382513,
+    "abstentions": 123,
+    "coverage": 0.3278688524590164,
+    "fpr": 0.05,
+    "metrics": {
+      "no_fallacy": {
+        "precision": 0.4827586206896552,
+        "recall": 0.7,
+        "f1-score": 0.5714285714285714,
+        "support": 20.0
+      },
+      "fallacy": {
+        "precision": 0.967741935483871,
+        "recall": 0.18404907975460122,
+        "f1-score": 0.30927835051546393,
+        "support": 163.0
+      },
+      "micro avg": {
+        "precision": 0.7333333333333333,
+        "recall": 0.24043715846994534,
+        "f1-score": 0.36213991769547327,
+        "support": 183.0
+      },
+      "macro avg": {
+        "precision": 0.7252502780867631,
+        "recall": 0.4420245398773006,
+        "f1-score": 0.44035346097201766,
+        "support": 183.0
+      },
+      "weighted avg": {
+        "precision": 0.9147382945227546,
+        "recall": 0.24043715846994534,
+        "f1-score": 0.33792864788301663,
+        "support": 183.0
+      }
+    }
+  }
+}
