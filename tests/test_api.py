@@ -238,3 +238,21 @@ def test_preview_argument_classification(client, text, label):
     assert result["reasoning"]["status"] == "explicit_connector"
     assert result["fallacy"]["label"] == label
     assert result["truth"] == "unverified"
+
+
+def test_preview_generalization_review_signal(client):
+    result = client.post(
+        "/v1/analyze", json={"language": "ru", "text": GENERALIZATION}
+    ).json()
+    review = result["argument_review"]
+    assert review["status"] == "structure_only"
+    assert review["findings"][0]["kind"] == "sample_to_population"
+    assert result["truth"] == "unverified"
+
+
+def test_preview_review_guard(client):
+    result = client.post(
+        "/v1/analyze",
+        json={"language": "ru", "text": "Я передумал. " + GENERALIZATION},
+    ).json()
+    assert result["argument_review"] == {"status": "abstain", "findings": []}

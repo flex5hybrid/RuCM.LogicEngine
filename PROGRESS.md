@@ -315,3 +315,29 @@ Negative cost and ranking weight .5 are fixed engineering choices, not tuned
 on external diagnostics. All three changes together prevent attribution of
 any change to one factor. Tests check matching, pair batch integrity and
 ranking gradient; new CI and metrics pending. No API/runtime change.
+
+
+## V4 result and V5 evidence layer
+
+V4 training 49626455164 and validation 49626455127/49626468010 succeeded.
+73 tests passed, 1 xfailed, 1 warning. EN/RU approximate matched pairs
+238/135. Calibration at .7 EN precision .8889, recall .6038, FPR .2222;
+RU .8788/.5472/.2353. NLLG EN .9100/.6790/.5660, translated RU subset
+.875/.7778/.6667, Saluteface EN .9881/.5092/.05. Neither language has a
+feasible threshold; ONNX parity 4.77e-7. EN hasty generalization recall
+5/11, translated RU 2/11. No promotion.
+
+V5 adds an advisory structural review layer to the existing shadow API
+without retraining or altering its legacy binary score. It identifies
+limited premise/conclusion patterns for sample-to-population, temporal
+causality and personal attack, returns evidence spans and review questions,
+and distinguishes structural-only, model-only and overlapping signals.
+No hard verdict from keyword matches, no manufactured confidence and no
+automatic action. Owner's original generalization now has a regression
+assertion for a structural review signal; the original binary xfail remains.
+Add disconfirming/qualified examples and guard tests. Extend existing
+training and validation diagnostic reports with model/structure/union/
+intersection candidate metrics. The patterns and decision states are
+engineering choices, not externally validated semantic parsers. The new
+layer uses the existing deployed classifier, not V4; no trained V4 weights
+were retained by CI. New CI and quality measurements are pending.

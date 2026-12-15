@@ -7,6 +7,7 @@ from pathlib import Path
 from sklearn.metrics import classification_report
 
 from corpora import controls, independent
+from rle.argument_checks import summarize
 from rle.engine import Engine, Request
 from train import clean, rows
 
@@ -62,6 +63,8 @@ def score(engine, translated=()):
             metrics["metrics"] = classification_report(
                 truth, preds, labels=[neg, pos], output_dict=True, zero_division=0
             )
+        if split == "blind":
+            metrics["review_signals"] = summarize(cases)
         results[split + "-" + lang] = metrics
     return results
 
@@ -83,3 +86,5 @@ if __name__ == "__main__":
                 v.get("fpr"),
                 v.get("metrics", {}).get("macro avg", {}).get("f1-score"),
             )
+            if "review_signals" in v:
+                print(key, "review_signals", json.dumps(v["review_signals"], sort_keys=True))

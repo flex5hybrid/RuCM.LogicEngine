@@ -11,6 +11,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report
 
 from corpora import russian_supervision
+from rle.argument_checks import summarize
 from rle.assets import ROOT, digest_file, verified
 from rle.discourse import WIDTH
 from rle.engine import Encoder, Engine, Request, normalize
@@ -224,6 +225,10 @@ def evaluate(data, engine):
                     truth, pred, labels=[neg, pos], output_dict=True, zero_division=0
                 ),
             }
+            if task == "fallacy":
+                result[f"{split}-{lang}-{task}"]["review_signals"] = summarize(
+                    (y, out) for y, out in cases if y != "non_claim"
+                )
     return result
 
 
@@ -241,3 +246,5 @@ if __name__ == "__main__":
     Path("metrics.json").write_text(json.dumps(scores, indent=2) + "\n")
     for k, v in scores.items():
         print(k, v["n"], v["coverage"], v["fpr"], v["metrics"]["macro avg"]["f1-score"])
+        if "review_signals" in v:
+            print(k, "review_signals", json.dumps(v["review_signals"], sort_keys=True))

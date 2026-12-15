@@ -9,6 +9,7 @@ import onnxruntime as ort
 from pydantic import BaseModel, Field
 from tokenizers import Tokenizer
 
+from .argument_checks import ArgumentReview, combine, inspect_argument
 from .assets import FILES, ROOT, digest_file, verified
 from .discourse import WIDTH, indicators, review_gate
 from .nli import DebertaNLI, probabilities
@@ -93,6 +94,7 @@ class Report(BaseModel):
     claim: Prediction
     reasoning: Reasoning
     fallacy: Prediction
+    argument_review: ArgumentReview = Field(default_factory=lambda: ArgumentReview(status="abstain"))
     pairs: list[Pair]
     truth: Literal["unverified"] = "unverified"
 
@@ -230,12 +232,17 @@ class Engine(Encoder):
             "no_fallacy",
             claim.label != "claim" or bool(caution),
         )
+        hard_block = bool(caution) or claim.label != "claim"
         if fallacy.label == "fallacy":
             caution = review_gate(
                 q.text, pf, evidence.status == "explicit_connector", q.language
             )
             if caution:
                 fallacy.label = "abstain"
+        findings = (
+            inspect_argument(q.text, q.language, evidence.premise_span, evidence.conclusion_span)
+            if not hard_block else []
+        )
         return Report(
             model_id=self.model_id,
             nli_model_id=self.nli_model_id,
@@ -243,6 +250,7 @@ class Engine(Encoder):
             claim=claim,
             reasoning=evidence,
             fallacy=fallacy,
+            argument_review=combine(findings, fallacy.label, hard_block),
             pairs=[
                 self.pair(i, q.context[i], q.text)
                 for i in range(max(0, len(q.context) - 2), len(q.context))
