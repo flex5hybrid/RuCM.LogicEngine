@@ -32,3 +32,32 @@ def test_abstentions_remain_in_recall_denominator():
     assert result["confusion"][0] == [1, 0, 1]
     assert project("contradiction", "ru") == "not_entailment"
     assert project("contradiction", "ru-rcb") == "contradiction"
+
+
+def test_backend_routing_and_identity(monkeypatch):
+    from rle.engine import Engine, Request
+
+    class FakeBackend:
+        model_id = "candidate"
+
+        def scores(self, premise, hypothesis):
+            assert premise == "The door is open."
+            assert hypothesis == "The door is closed."
+            return {"entailment": 0.02, "neutral": 0.03, "contradiction": 0.95}
+
+    monkeypatch.setenv("RLE_NLI_BACKEND", "deberta")
+    monkeypatch.setattr("rle.engine.DebertaNLI", FakeBackend)
+    result = Engine().analyze(
+        Request(language="en", text="The door is closed.", context=["The door is open."])
+    )
+    assert result.nli_model_id == "candidate"
+    assert result.pairs[0].candidate == "contradiction"
+    assert result.mode == "shadow"
+
+
+def test_unknown_backend_fails_closed(monkeypatch):
+    from rle.engine import Engine
+
+    monkeypatch.setenv("RLE_NLI_BACKEND", "unknown")
+    with pytest.raises(ValueError, match="unknown NLI backend"):
+        Engine()

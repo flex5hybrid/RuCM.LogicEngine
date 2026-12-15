@@ -5,7 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       OPENBLAS_NUM_THREADS: "1"
     steps:
@@ -27,6 +27,18 @@ jobs:
         with:
           name: nli-audit
           path: data/nli_audit.json
+      - name: Validate optional DeBERTa backend
+        timeout-minutes: 15
+        run: |
+          uv run --locked python -m rle.nli
+          uv run --locked python audit_nli.py --deberta --output data/nli_comparison.json
+          RLE_NLI_BACKEND=deberta uv run --locked python -c 'from rle.engine import Engine, Request; from rle.nli import DebertaNLI; r = Engine().analyze(Request(language="ru", text="Кот не спит.", context=["Кот спит."])); assert r.nli_model_id == DebertaNLI.model_id and abs(sum(r.pairs[0].scores.values()) - 1) < 1e-5'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nli-comparison
+          path: data/nli_comparison.json
+          if-no-files-found: ignore
       - run: docker compose config -q && docker compose build
       - run: |
           docker compose up -d --wait --wait-timeout 120

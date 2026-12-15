@@ -160,3 +160,10 @@ not blind release evidence. Next: inspect stage metrics, validate the candidate
 on fresh held-out sources, and replace the binary lexical fallacy classifier
 with supervised contextual classification using rights-cleared training data.
 Community AI integration remains deferred.
+
+The CI pipeline now also downloads the pinned optional backend, executes the
+same comparison on the three diagnostic corpora, uploads aggregate comparison
+results, and smoke-tests the selected backend through Engine.analyze. The
+default path remains MiniLM. Added routing and fail-closed configuration tests.
+The CI run and model comparison are pending; no target-host measurement has
+been made for this candidate.
