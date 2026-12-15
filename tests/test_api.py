@@ -144,3 +144,54 @@ def test_infer_http(client):
     }
     argument["conclusion"] = []
     assert client.post("/v1/infer", json=argument).status_code == 422
+
+
+# Owner's manual acceptance cases on the isolated Debian preview at 9d8b0b7.
+# Development regressions only: never use these examples as training data.
+GENERALIZATION = (
+    "Два игрока пожаловались на голосовой чат, следовательно, "
+    "всё сообщество против голосового чата."
+)
+
+
+def test_preview_argument_spans(client):
+    result = client.post(
+        "/v1/analyze", json={"language": "ru", "text": GENERALIZATION}
+    ).json()
+    assert result["claim"]["label"] == "claim"
+    reasoning = result["reasoning"]
+    assert reasoning["status"] == "explicit_connector"
+    assert GENERALIZATION[slice(*reasoning["premise_span"])] == (
+        "Два игрока пожаловались на голосовой чат"
+    )
+    assert GENERALIZATION[slice(*reasoning["connector_span"])] == "следовательно"
+    assert GENERALIZATION[slice(*reasoning["conclusion_span"])] == (
+        "всё сообщество против голосового чата."
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known preview false negative; remove marker when the detector is corrected.",
+)
+def test_preview_hasty_generalization(client):
+    response = client.post(
+        "/v1/analyze", json={"language": "ru", "text": GENERALIZATION}
+    )
+    response.raise_for_status()
+    assert response.json()["fallacy"]["label"] == "fallacy"
+
+
+def test_preview_opposing_claims(client):
+    result = client.post(
+        "/v1/analyze",
+        json={
+            "language": "ru",
+            "text": "Голосовой чат ухудшает качество ролевой игры.",
+            "context": ["Голосовой чат улучшает качество ролевой игры."],
+        },
+    ).json()
+    assert result["claim"]["label"] == "claim"
+    assert result["pairs"][0]["candidate"] == "contradiction"
+    assert result["truth"] == "unverified"
+    assert result["mode"] == "shadow"

@@ -227,3 +227,24 @@ abstention thresholds, and overlength/overlap rows counted as abstentions.
 All are development evidence, not independent release validation.
 New training, ONNX export and normal CI are pending. No production backend
 change or deployment. Native Russian subtype validation remains open.
+
+
+## Owner's isolated Debian preview acceptance
+
+The owner manually deployed 9d8b0b7 on the target home server and submitted
+two synthetic Russian examples through Swagger. Both responses reported
+heads b08b055c and MiniLM NLI 79f8cda2. The hasty generalization from two
+players to the whole community was correctly segmented but labeled
+no_fallacy (positive score .1850945): a known false negative. The two
+opposing claims about voice chat improving/worsening roleplay quality
+produced a contradiction candidate (.9273739), truth remained unverified,
+and the standalone fallacy head abstained (.3197223). This does not prove
+a violation by any participant or establish a real-world fact.
+
+Added structural and contradiction regression tests plus a strict expected
+failure for the missed generalization. These synthetic development examples
+must not enter training. The marker must be removed after the fix; an
+unexpected pass deliberately requires review. Both normal CI runs at
+a04f83f succeeded (49616705058, 49616717196); contextual training
+49616704967 was still running when checked. New regression tests are pending
+CI. No changes to the running preview or production configuration.
