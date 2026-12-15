@@ -248,3 +248,16 @@ unexpected pass deliberately requires review. Both normal CI runs at
 a04f83f succeeded (49616705058, 49616717196); contextual training
 49616704967 was still running when checked. New regression tests are pending
 CI. No changes to the running preview or production configuration.
+
+
+### Additional manual acceptance cases
+
+The same home-server preview correctly abstained on explicit opinion revision
+(caution=revision, fallacy score .1539555), flagged an ad hominem argument
+(.7189866), and accepted a valid conclusion restricted to the surveyed sample
+(.2934323). The last two scores are near the binary decision boundaries;
+neither establishes robustness or calibration. Four of five selected manual
+cases met their expected outcomes; hasty generalization is still a known
+false negative. These are development smoke cases, not a population estimate.
+Added all three as API regression tests, without changing production logic or
+training data. CI for these new tests is not yet verified.

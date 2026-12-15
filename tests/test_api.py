@@ -195,3 +195,44 @@ def test_preview_opposing_claims(client):
     assert result["pairs"][0]["candidate"] == "contradiction"
     assert result["truth"] == "unverified"
     assert result["mode"] == "shadow"
+
+
+def test_preview_revised_opinion(client):
+    response = client.post(
+        "/v1/analyze",
+        json={
+            "language": "ru",
+            "text": "Я передумал. Голосовой чат ухудшает качество ролевой игры.",
+            "context": ["Голосовой чат улучшает качество ролевой игры."],
+        },
+    )
+    response.raise_for_status()
+    result = response.json()
+    assert result["caution"] == "revision"
+    assert result["fallacy"]["label"] == "abstain"
+    assert result["pairs"][0]["candidate"] == "abstain"
+    assert result["pairs"][0]["caution"] == "revision"
+
+
+@pytest.mark.parametrize(
+    "text,label",
+    [
+        (
+            "Твоё предложение по балансу бесполезно, потому что ты идиот.",
+            "fallacy",
+        ),
+        (
+            "Из 100 опрошенных игроков 80 поддержали голосовой чат, следовательно, "
+            "большинство опрошенных поддерживает голосовой чат.",
+            "no_fallacy",
+        ),
+    ],
+)
+def test_preview_argument_classification(client, text, label):
+    response = client.post("/v1/analyze", json={"language": "ru", "text": text})
+    response.raise_for_status()
+    result = response.json()
+    assert result["claim"]["label"] == "claim"
+    assert result["reasoning"]["status"] == "explicit_connector"
+    assert result["fallacy"]["label"] == label
+    assert result["truth"] == "unverified"
