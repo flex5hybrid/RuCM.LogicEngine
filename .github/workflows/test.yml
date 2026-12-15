@@ -1,0 +1,23 @@
+name: validate
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.18"
+      - run: uv sync --locked --python 3.12.12
+      - run: uv pip check
+      - run: uv run --locked pip-licenses --fail-on UNKNOWN
+      - run: uv run --locked ruff check rle tests train.py bench.py
+      - run: uv run --locked python -m rle.assets
+      - run: uv run --locked python train.py
+      - run: uv run --locked pytest -q
+      - run: docker compose config -q && docker compose build
