@@ -72,3 +72,13 @@ lexical neighbors in the same language; these are approximate matches, not
 recovered ground-truth pair identities. Logistic pair ranking follows the
 established RankNet objective (Burges et al., 2005). No additional external
 training corpus or private data is introduced.
+
+
+V6 reuses the pinned MiniLM and DeBERTa NLI weights above for zero-shot
+classification via natural-language label descriptions (the established
+NLI classification approach). Scheme descriptions are original project
+code, not a new annotated corpus. Argotario calibration and development
+topics remain separate; translated Russian is not native annotation.
+NLLG and Saluteface remain external development diagnostics. The six
+scheme descriptions are not a formal proof system or calibrated fallacy
+probabilities.

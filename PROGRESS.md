@@ -341,3 +341,28 @@ intersection candidate metrics. The patterns and decision states are
 engineering choices, not externally validated semantic parsers. The new
 layer uses the existing deployed classifier, not V4; no trained V4 weights
 were retained by CI. New CI and quality measurements are pending.
+
+
+## V5 validation and V6 semantic-scheme candidate
+
+V5 validation 49634513115 and PR 49634525007 passed: 90 tests, 1 xfailed,
+1 warning, Docker healthy. Structural NLLG EN review found 1/894 positives
+and 0/106 negatives, already found by the legacy model; translated RU 0/18,
+Saluteface 0/163. Union adds no external recall. No claim of improved
+general accuracy. Original owner example has a structural signal but the
+binary classifier remains unchanged.
+
+V6 evaluates established NLI-based zero-shot classification: bilingual
+descriptions of six argument schemes, full-text input (no required explicit
+connector), maximum entailment score, abstention on low support or ties.
+This is semantic matching to descriptions, not proof of invalid reasoning;
+neutral or contradiction toward a scheme description does not establish
+validity. Compare fixed .85 raw and guarded review rates, typed recall,
+per-language calibration on held topics, external binary diagnostics and
+sequential inference latency with the two already pinned NLI backends.
+No new training or publication of user data; no model selection on external
+sets. English and translated Russian are separate; failed translations
+count as abstentions. Causal error is outside the Argotario taxonomy and
+reported separately. Existing API unchanged. CI matrices are bounded,
+aggregate-only and not a separate research lab. Template wording and
+threshold are engineering choices requiring validation. No deployment.
