@@ -9,8 +9,9 @@ from uuid import UUID
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi import Request as HTTPRequest
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from .assets import ROOT
 from .engine import Engine, Report, Request
@@ -25,6 +26,12 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, version="0.1.0", title="RuCM Logic Engine")
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request: HTTPRequest, exc: RequestValidationError):
+    # Validation errors can contain entire messages and caller-supplied property names.
+    return JSONResponse({"detail": "invalid request"}, 422)
 
 
 @app.middleware("http")
@@ -66,13 +73,39 @@ class Receipt(Event):
     timestamp: str
 
 
-@app.post("/v1/review")
-def review(event: Event, authorization: str = Header(default="")) -> Receipt:
+def require_review(authorization: str):
     key = os.getenv("RLE_REVIEW_KEY", "")
     if len(key) < 32 or not secrets.compare_digest(
         authorization.encode(), ("Bearer " + key).encode()
     ):
         raise HTTPException(403)
+
+
+@app.get("/v1/review/{case}")
+def history(case: UUID, authorization: str = Header(default="")) -> list[Receipt]:
+    require_review(authorization)
+    if not (ROOT / "reviews.db").is_file():
+        return []
+    with closing(sqlite3.connect(ROOT / "reviews.db")) as db:
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='events'"
+        ).fetchone():
+            return []
+        rows = db.execute(
+            "SELECT seq,action,reason,created FROM events WHERE ticket=? ORDER BY seq",
+            (str(case),),
+        )
+        return [
+            Receipt(
+                sequence=seq, case=case, action=action, reason=reason, timestamp=stamp
+            )
+            for seq, action, reason, stamp in rows
+        ]
+
+
+@app.post("/v1/review")
+def review(event: Event, authorization: str = Header(default="")) -> Receipt:
+    require_review(authorization)
     transitions = {
         None: {"open"},
         "open": {"confirm", "dismiss"},
@@ -85,6 +118,7 @@ def review(event: Event, authorization: str = Header(default="")) -> Receipt:
         db.execute(
             "CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, ticket TEXT, action TEXT, reason TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP)"
         )
+        db.execute("CREATE INDEX IF NOT EXISTS events_by_ticket ON events(ticket,seq)")
         ticket = str(event.case)
         last = db.execute(
             "SELECT action FROM events WHERE ticket=? ORDER BY seq DESC LIMIT 1",
@@ -118,9 +152,12 @@ def main():
     payload = sys.stdin.buffer.read(65537)
     if len(payload) > 65536:
         parser.error("input too large")
-    result = (
-        check(Formula.model_validate_json(payload))
-        if args.command == "check"
-        else Engine().analyze(Request.model_validate_json(payload))
-    )
+    try:
+        if args.command == "check":
+            result = check(Formula.model_validate_json(payload))
+        else:
+            request = Request.model_validate_json(payload)
+            result = Engine().analyze(request)
+    except ValidationError:
+        parser.error("invalid request")
     print(result.model_dump_json())

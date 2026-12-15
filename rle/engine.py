@@ -8,7 +8,7 @@ import onnxruntime as ort
 from pydantic import BaseModel, Field
 from tokenizers import Tokenizer
 
-from .assets import ROOT, verified
+from .assets import ROOT, digest_file, verified
 
 Text = Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")]
 
@@ -20,8 +20,8 @@ class Request(BaseModel, extra="forbid"):
 
 
 class Prediction(BaseModel):
-    label: str
-    probability_positive: float
+    label: Literal["claim", "non_claim", "fallacy", "no_fallacy", "abstain"]
+    probability_positive: float = Field(ge=0, le=1)
 
 
 class Pair(BaseModel):
@@ -29,12 +29,14 @@ class Pair(BaseModel):
     premise_span: tuple[int, int]
     hypothesis_span: tuple[int, int]
     scores: dict[str, float]
-    candidate: str
+    candidate: Literal["entailment", "neutral", "contradiction", "abstain"]
     caution: str | None
 
 
 class Report(BaseModel):
     mode: Literal["shadow"] = "shadow"
+    model_id: str
+    caution: str | None
     claim: Prediction
     fallacy: Prediction
     pairs: list[Pair]
@@ -80,7 +82,16 @@ def guard(text):
 class Encoder:
     def __init__(self):
         self.tokenizer = Tokenizer.from_file(str(verified("tokenizer.json")))
-        self.nli = session(ROOT / "encoder.onnx")
+        # The published tokenizer silently truncates pairs before the safety check.
+        self.tokenizer.no_truncation()
+        self.tokenizer.no_padding()
+        encoder = ROOT / "encoder.onnx"
+        if (
+            digest_file(encoder)
+            != "df1dc2ed7355bf15ff5dbdb21af246e14b17738dbb621bf4f67367bb36c55068"
+        ):
+            raise ValueError("unexpected encoder digest")
+        self.nli = session(encoder)
 
     @staticmethod
     def inputs(ids):
@@ -98,8 +109,13 @@ class Encoder:
 
 class Engine(Encoder):
     def __init__(self):
+        self.model_id = digest_file(ROOT / "heads.onnx")
+        if self.model_id != (ROOT / "heads.sha256").read_text("ascii").strip():
+            raise ValueError("classifier digest mismatch")
         super().__init__()
         self.heads = session(ROOT / "heads.onnx")
+        if self.heads.get_inputs()[0].shape[-1] != 8576:
+            raise ValueError("incompatible feature width")
 
     def pair(self, index, a, b):
         enc = self.tokenizer.encode(a, b)
@@ -130,6 +146,10 @@ class Engine(Encoder):
         )
 
     def analyze(self, q: Request) -> Report:
+        caution = guard(q.text)
+        over_limit = len(self.tokenizer.encode(normalize(q.text)).ids) > 256
+        if over_limit:
+            caution = "length"
         pc, pf = self.heads.run(None, {"x": self.vector(q.text)[None, :]})[0][0]
 
         def prediction(p, yes, no, blocked=False):
@@ -144,14 +164,16 @@ class Engine(Encoder):
             )
             return Prediction(label=label, probability_positive=float(p))
 
-        claim = prediction(pc, "claim", "non_claim")
+        claim = prediction(pc, "claim", "non_claim", over_limit)
         fallacy = prediction(
             pf,
             "fallacy",
             "no_fallacy",
-            claim.label != "claim" or bool(guard(q.text)),
+            claim.label != "claim" or bool(caution),
         )
         return Report(
+            model_id=self.model_id,
+            caution=caution,
             claim=claim,
             fallacy=fallacy,
             pairs=[

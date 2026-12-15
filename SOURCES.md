@@ -12,3 +12,15 @@ Normalize NFKC, casefold and collapse whitespace. Exclude inputs outside 1–100
 RuFal has no confirmed reuse license in the inspected card. No license was identified through the repository license field for LOGIC, CoCoLoFa or MAFALDA. Excluded pending explicit terms. XNLI is unsuitable as an independent test of this XNLI-trained backend.
 
 Run `uv run pip-licenses --with-license-file --format=json > data/licenses.json` for the installed environment before redistribution. Review notices and model terms separately. The project AGPL does not replace third-party terms.
+
+## External inference validation
+
+* [Russian SuperGLUE, TERRa](https://huggingface.co/datasets/RussianNLP/russian_super_glue) by the Russian SuperGLUE team, MIT per dataset card. Use TERRa/val.jsonl directly inside the pinned ZIP without extracting files. All 307 Russian premise/hypothesis pairs, entailment vs not_entailment. Map both neutral and contradiction to not_entailment. This does not measure Russian contradiction precision separately.
+* [Stanford SNLI](https://huggingface.co/datasets/stanfordnlp/snli) by the Stanford NLP Group, Bowman et al. (2015), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Use every thirtieth validation example starting at zero, excluding unlabeled rows, in the published class order. Neither evaluation corpus is used to fit RLE. Upstream pretraining overlap cannot be ruled out. No validation text is redistributed from these sources.
+* The derived MiniLM encoder exposes a mean of the final hidden states for a single unpadded message. The original classification output is preserved for pairs. The encoder is generated locally during training, with a pinned digest.
+
+## Russian training augmentation
+
+[Helsinki-NLP OPUS-MT English to Russian](https://huggingface.co/Helsinki-NLP/opus-mt-en-ru) by the Helsinki NLP group, Apache-2.0 per upstream card. Offline inference uses the [Xenova quantized conversion](https://huggingface.co/Xenova/opus-mt-en-ru). The conversion has no separate license declaration in the inspected metadata. No tokenizer or model files are redistributed. See translate.py for the revision and hashes. The tool uses greedy decoding, batches of eight and a fixed length limit. Quantized results may differ across CPUs.
+
+[pairs_ru.jsonl](pairs_ru.jsonl) is a machine-translated adaptation of the synthetic contrastive pairs by Navy0067 above, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each line gives the zero-based source row and translated text. The labels come from the pinned English parquet. Only the training partition uses these translations. Empty, repetitive, non-Russian or collapsed pairs are filtered by train.py. This heuristic does not guarantee semantic equivalence. Do not treat inherited labels as human-verified Russian annotations. Snapshot SHA-256 with LF endings is 901a09aefc284024a19a79e4de3be4457fb3e80e8885773a19c312b0c6797d58. To regenerate a comparison copy after downloading the training sources, use uv run --locked python translate.py and inspect data/translated.jsonl. Normal training uses the committed snapshot without loading the translation model.

@@ -41,17 +41,21 @@ FILES = {
 }
 
 
-def verified(name):
-    path = ROOT / name
+def digest_file(path):
     with path.open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != FILES[name][1]:
-            raise ValueError(name)
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def verified(name, manifest=FILES):
+    path = ROOT / name
+    if digest_file(path) != manifest[name][1]:
+        raise ValueError(name)
     return path
 
 
-if __name__ == "__main__":
+def fetch(manifest):
     ROOT.mkdir(exist_ok=True, parents=True)
-    for name, (url, digest) in FILES.items():
+    for name, (url, digest) in manifest.items():
         path = ROOT / name
         if not path.exists():
             tmp = path.with_suffix(".part")
@@ -67,4 +71,8 @@ if __name__ == "__main__":
                 if hashlib.file_digest(f, "sha256").hexdigest() != digest:
                     raise ValueError(name)
             tmp.replace(path)
-        print(verified(name))
+        print(verified(name, manifest))
+
+
+if __name__ == "__main__":
+    fetch(FILES)

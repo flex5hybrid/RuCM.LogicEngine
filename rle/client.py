@@ -19,10 +19,15 @@ def discord_public(
     public_channels=frozenset(),
 ):
     if not (
-        authorized
-        and informed
+        authorized is True
+        and informed is True
         and payload.get("guild_id")
+        and isinstance(public_channels, (set, frozenset))
+        and payload.get("channel_id")
         and payload.get("channel_id") in public_channels
+        and not payload.get("webhook_id")
+        and isinstance(payload.get("content"), str)
+        and payload["content"].strip()
     ) or payload.get("author", {}).get("bot", False):
         return None
     return community(Request(text=payload["content"], language=language), client)

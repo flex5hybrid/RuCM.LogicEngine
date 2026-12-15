@@ -21,6 +21,11 @@ def test_leakage():
 
 def test_sources():
     data = list(rows())
+    counts = [
+        sum(1 for s, l, y, _ in data if (s, l, y) == ("train", "ru", label))
+        for label in ("no_fallacy", "fallacy")
+    ]
+    assert counts[0] == counts[1] and counts[0] > 600
     assert sum(1 for s, l, _, _ in data if (s, l) == ("external", "ru")) == 21
     assert {label for s, l, label, _ in data if s == "train" and l == "ru"} == {
         "non_claim",
@@ -47,6 +52,16 @@ def test_external_pairs():
     assert len(ru) == 307
     assert {r[2] for r in ru} == {"entailment", "not_entailment"}
     assert {r[2] for r in records("en")} == {"entailment", "contradiction", "neutral"}
+
+
+def test_mixed_model_bundle(tmp_path, monkeypatch):
+    from rle.engine import Engine
+
+    monkeypatch.setattr("rle.engine.ROOT", tmp_path)
+    (tmp_path / "heads.sha256").write_text("0" * 64)
+    (tmp_path / "heads.onnx").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="digest mismatch"):
+        Engine()
 
 
 def test_original_logits_preserved():

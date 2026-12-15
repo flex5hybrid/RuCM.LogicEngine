@@ -10,7 +10,7 @@ from onnx import helper as h
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report
 
-from rle.assets import ROOT, verified
+from rle.assets import ROOT, digest_file, verified
 from rle.engine import Encoder, Engine, Request, normalize
 
 
@@ -21,13 +21,23 @@ def rows():
             yield split, lang, label, text
     pairs = pq.read_table(verified("pairs.parquet"), use_threads=False)
     assert pairs.column_names == ["text", "label"] and len(pairs) == 1406
-    for r in pairs.to_pylist():
+    russian = [
+        json.loads(line)
+        for line in Path("pairs_ru.jsonl").read_text("utf8").splitlines()
+    ]
+    if [row[0] for row in russian] != list(range(len(pairs))):
+        raise ValueError("translation/source alignment mismatch")
+    for i, r in enumerate(pairs.to_pylist()):
+        label = {"valid": "no_fallacy", "fallacy": "fallacy"}[r["label"]]
         yield (
             "train",
             "en",
-            {"valid": "no_fallacy", "fallacy": "fallacy"}[r["label"]],
+            label,
             r["text"],
         )
+        pair = [russian[i // 2 * 2 + j][1] for j in (0, 1)]
+        if all(usable(t) for t in pair) and normalize(pair[0]) != normalize(pair[1]):
+            yield "train", "ru", label, russian[i][1]
     translated = dict(
         line.split("\t")
         for line in Path("translations.tsv").read_text("utf8").splitlines()
@@ -56,6 +66,15 @@ def rows():
                 r["argument"],
             )
     assert not translated
+
+
+def usable(text):
+    letters = re.findall(r"[а-яё]", text, re.IGNORECASE)
+    return (
+        len(letters) >= 10
+        and len(letters) > len(re.findall("[a-z]", text, re.IGNORECASE))
+        and not re.search(r"(.{5,})\1\1|<unk>|https?://|@", text)
+    )
 
 
 def clean(source):
@@ -154,7 +173,10 @@ def fit(data):
     model = h.make_model(graph, opset_imports=[h.make_opsetid("", 17)], ir_version=9)
 
     checker.check_model(model)
-    save(model, ROOT / "heads.onnx")
+    temp = ROOT / "heads.onnx.part"
+    save(model, temp)
+    temp.replace(ROOT / "heads.onnx")
+    (ROOT / "heads.sha256").write_text(digest_file(ROOT / "heads.onnx") + "\n", "ascii")
 
 
 def evaluate(data, engine):

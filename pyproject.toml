@@ -19,6 +19,7 @@ dev=[
     "ruff",
     "pip-licenses",
     "pyarrow>=26.0.1",
+    "sentencepiece>=0.2.3",
 ]
 
 [tool.pytest.ini_options]

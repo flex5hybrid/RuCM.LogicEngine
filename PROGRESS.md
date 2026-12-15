@@ -23,8 +23,8 @@ Next: CI build, operations guide, independent native data and target checks.
 - [x] Linux CI [49598809138](https://github.com/flex5hybrid/RuCM.LogicEngine/actions/runs/49598809138) passed at ac5f7bf, including dependency metadata checks, training, tests and Docker build.
 - [x] Local pytest -q --tb=short after stronger bilingual assertions → 21 passed, one deprecation warning. API, deployment and recovery guide in OPERATIONS.md.
 - [x] gh pr checks 1 --watch --interval 10 passed for d4118e3 (push 49599185494 and PR 49599205359). Docker Compose started successfully, health, Russian NLI and unsat HTTP checks passed. Draft https://github.com/flex5hybrid/RuCM.LogicEngine/pull/1. Local heads.onnx SHA256 d1ca63a2976dc4c1c83d7d244b79f03122cd3ee3294aa44ab9be9e4f520be943.
-- [ ] Target host CPU/RSS and rollback rehearsal. Restore noninteractive ssh homeserver authentication first. No host configuration changes.
-- [ ] Obtain rights-cleared native RU fallacy data and independent claim/NLI evaluation. Expand bilingual supervision and revalidate on fresh held-out sources. Current external results preclude acceptance.
+- [x] SSH restored. Target CPU/RSS measured and isolated application rollback rehearsed below. No host configuration changes.
+- [ ] Obtain rights-cleared native RU fallacy data and independent claim evaluation. Expand bilingual supervision and revalidate on fresh held-out sources. Current external results preclude acceptance.
 - [ ] Verify upstream notices before bundling any assets. No weights redistributed.
 - [ ] Actual Community AI integration awaits repository access. Only the mock contract is tested.
 - [ ] Owner review before release. No active Discord collection, merge, or tag.
@@ -58,3 +58,27 @@ python http_bench.py, ephemeral loopback with HTTP keepalive, 30 measured
 after one warmup, i7-6700, process peak RSS 1185584 KiB. RU p95 64/84/92 ms
 and EN 64/84/96 ms for 0/1/2 short pairs. Next: expand RU training and
 verify fail-closed model loading and rollback.
+
+## Bilingual training checkpoint on homeserver
+
+python translate.py produced 1406 synthetic training translations (703 pairs).
+python train.py in the local environment and ~/RuCM.LogicEngine/bilingual
+yielded SHA256 a3b1639364960cb92e2a3d619e8f82d9055eff66d0dac112e5dd5b875ec18067.
+uv pip check passed (50 installed packages), pip-licenses --fail-on UNKNOWN
+completed. Added protected review history, validation redaction, explicit
+Discord consent checks and model digest verification. The first long-input test
+exposed automatic tokenizer truncation. Disabled it and verified 302 tokens.
+pytest -q --tb=short on Windows and .venv/bin/python -m pytest -q on Debian
+passed 25 tests each (one Starlette TestClient deprecation warning).
+python evaluate_nli.py matched on both systems. External English fallacy FPR
+10.38%, recall 23.04%, coverage 41.7%. RU small translated subset 8/18 hits,
+one false positive among just three negatives. Pending broader transfer diagnostic.
+
+Rollback exercise on Debian, before and after restoring baseline 3175755.
+Ran nice -n 10 .venv/bin/python http_bench.py in bilingual, baseline root
+and bilingual again. Baseline model checked with cmp baseline/heads.onnx
+data/heads.onnx. All three passed health, CNF and 186 HTTP shadow requests.
+Bilingual initial p50/p95 in ms (0/1/2 pairs) RU 63.99/64.08, 79.98/80.19,
+81.95/91.86, EN 64.00/64.07, 80.07/84.13, 80.12/91.92. Peak RSS 1185644 KiB.
+After restoration max p95 95.91 ms, peak 1185072 KiB. No persistent server,
+monitoring or live traffic. Application rollback only. Docker tested in CI.

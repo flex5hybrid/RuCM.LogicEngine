@@ -26,6 +26,8 @@ def test_api(client):
         == 422
     )
     assert client.post("/v1/analyze", content="a" * 65537).status_code == 413
+    response = client.post("/v1/analyze", json={"text": "sensitive", "language": "bad"})
+    assert response.status_code == 422 and "sensitive" not in response.text
     with pytest.raises(ValueError):
         Request(text="a", language="en", context=["a"] * 9)
 
@@ -70,6 +72,15 @@ def test_caution(client):
     )
 
 
+def test_long_input_abstains(client):
+    q = {"text": "да " * 300, "language": "ru", "context": ["да"]}
+    result = client.post("/v1/analyze", json=q).json()
+    assert result["caution"] == "length"
+    assert result["fallacy"]["label"] == result["claim"]["label"] == "abstain"
+    assert len(result["model_id"]) == 64
+    assert result["pairs"][0]["scores"] == {}
+
+
 def test_discord(client):
     calls = []
 
@@ -91,6 +102,9 @@ def test_discord(client):
         opts = {"authorized": True, "informed": True, "public_channels": {"room"}}
         assert discord_public(msg, "en", c, **opts) is None
         msg["guild_id"] = "guild"
+        assert discord_public(msg, "en", c, **{**opts, "authorized": "false"}) is None
+        assert discord_public({**msg, "webhook_id": "hook"}, "en", c, **opts) is None
+        assert discord_public({**msg, "channel_id": "private"}, "en", c, **opts) is None
         assert discord_public(msg, "en", c) is None
         assert discord_public(msg, "en", c, **opts).mode == "shadow"
         assert len(calls) == 1 and b"secret" not in calls[0]
@@ -109,3 +123,13 @@ def test_review(client, tmp_path, monkeypatch):
         assert res.status_code == (409 if i == 4 else 200)
         if i < 4:
             assert res.json()["sequence"] == i + 1
+    url = "/v1/review/" + event["case"]
+    assert client.get(url).status_code == 403
+    headers = {"Authorization": "Bearer " + "k" * 32}
+    assert [r["action"] for r in client.get(url, headers=headers).json()] == [
+        "open",
+        "confirm",
+        "appeal",
+        "overturn",
+    ]
+    assert client.get("/v1/review/" + str(uuid4()), headers=headers).json() == []
