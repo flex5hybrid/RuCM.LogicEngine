@@ -16,6 +16,7 @@ from pydantic import BaseModel, ValidationError
 from .assets import ROOT
 from .engine import Engine, Report, Request
 from .formal import Argument, Formula, check, infer
+from .formalize import FormalizationReport, FormalizationRequest, formalize
 
 
 @asynccontextmanager
@@ -56,6 +57,14 @@ def health():
 
 app.post("/v1/check")(check)
 app.post("/v1/infer")(infer)
+
+
+def formalization(q: FormalizationRequest) -> FormalizationReport:
+    engine = app.state.engine
+    return formalize(q, lambda a, b: engine.pair(0, a, b).scores)
+
+
+app.post("/v1/formalize")(formalization)
 
 
 @app.post("/v1/analyze")
@@ -136,7 +145,7 @@ def review(event: Event, authorization: str = Header(default="")) -> Receipt:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["serve", "check", "infer", "analyze"])
+    parser.add_argument("command", choices=["serve", "check", "infer", "formalize", "analyze"])
     args = parser.parse_args()
     if args.command == "serve":
         import uvicorn
@@ -158,6 +167,10 @@ def main():
             result = check(Formula.model_validate_json(payload))
         elif args.command == "infer":
             result = infer(Argument.model_validate_json(payload))
+        elif args.command == "formalize":
+            request = FormalizationRequest.model_validate_json(payload)
+            engine = Engine() if request.suggest_aliases else None
+            result = formalize(request, (lambda a, b: engine.pair(0, a, b).scores) if engine else None)
         else:
             request = Request.model_validate_json(payload)
             result = Engine().analyze(request)

@@ -65,3 +65,13 @@ These are candidate sources, not a claim that all have compatible licenses or ha
 Require unit and integration tests, held-out Russian and English evaluation, per-class precision/recall, abstention and false-positive reporting, target-host resource and latency measurements, and reproducible deployment instructions. No claim of production readiness or guaranteed accuracy until verified.
 
 The engine assesses arguments, not people. A model prediction is not a proof.
+
+
+### Controlled-text formalization
+
+The shadow endpoint `POST /v1/formalize` and CLI `rle formalize` propose
+a bounded propositional abstraction from explicit bilingual, line-separated
+premises and conclusion. Z3 verifies that abstraction only. Optional
+bidirectional NLI alias hints require human confirmation and never change
+the symbolic result. Unsupported free-form arguments abstain. See
+[OPERATIONS.md](OPERATIONS.md) for syntax and limitations.

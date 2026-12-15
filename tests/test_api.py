@@ -256,3 +256,17 @@ def test_preview_review_guard(client):
         json={"language": "ru", "text": "Я передумал. " + GENERALIZATION},
     ).json()
     assert result["argument_review"] == {"status": "abstain", "findings": []}
+
+
+def test_formalize_http(client):
+    response = client.post(
+        "/v1/formalize",
+        json={"text": "Если A, то B.\nB.\nСледовательно, A.", "language": "ru"},
+    )
+    response.raise_for_status()
+    result = response.json()
+    assert result["status"] == "candidate"
+    assert result["inference"]["status"] == "invalid"
+    assert result["requires_human_confirmation"] is True
+    assert result["truth"] == "unverified"
+    assert client.post("/v1/formalize", json={"text": "A", "language": "bad"}).status_code == 422

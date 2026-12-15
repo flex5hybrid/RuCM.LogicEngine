@@ -371,3 +371,31 @@ V6 initial validate (49638097927, 49638109103) and semantic diagnostic
 (49638098206, both backends) failed before inference at Ruff I001. Corrected
 both multiline imports in audit_semantic.py and tests/test_semantic_schemes.py;
 no model, threshold, or evaluation change. Await rerun; no V6 metrics yet.
+
+
+## V6 results and V7 neuro-symbolic candidate interface
+
+All validation and semantic workflows at 0197f4a succeeded (49638718277,
+49638733324, 49638718511); 95 passed, 1 xfailed, 1 warning, Docker healthy.
+MiniLM guarded .85 recall EN 0 on all three sets; translated Argotario RU
+3/68 (1/23 FP), translated NLLG RU 3/18 (1/3 FP). DeBERTa at .85 returned
+no candidates on any corpus and no candidates at .7 on calibration.
+Neither backend has a feasible threshold. NLLG EN p95 sequential six
+descriptions: 180.36 ms MiniLM vs 1015.31 ms DeBERTa on CI. Do not promote
+V6 or interpret absence of candidates as proof of validity.
+
+V7 implements a bounded bilingual controlled-text formalization endpoint
+/v1/formalize and CLI formalize. Explicit statements on separate lines,
+one final conclusion marker, conditional and explicit negation are parsed
+into CNF and mapped to original text spans. Exact NFC/casefold/whitespace
+matching only; complex unquoted atoms, ambiguous context and unsupported
+syntax abstain. Quoted atoms are opaque propositions. Z3 checks only the
+proposed abstraction, returns countermodel if invalid, and requires human
+confirmation; truth remains unverified. Optional existing NLI backend
+proposes bidirectional entailment aliases on at most four pairs/eight
+inferences after an invalid result; hints cannot merge atoms or change the
+solver output. This is a conservative vertical slice, not unrestricted
+semantic parsing; implicit premises, quantifiers, defeasible and statistical
+reasoning are unsupported. No training or existing /v1/analyze decision
+changes. Tests cover valid/invalid schemes, contradictions, countermodels,
+abstention, original spans, alias invariance and HTTP routing. CI pending.
