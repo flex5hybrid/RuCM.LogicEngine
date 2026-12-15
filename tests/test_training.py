@@ -31,6 +31,7 @@ def test_sources():
         "non_claim",
         "fallacy",
         "no_fallacy",
+        "plausible",
     }
 
 

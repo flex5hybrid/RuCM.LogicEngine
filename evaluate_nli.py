@@ -7,6 +7,7 @@ from zipfile import ZipFile
 import pyarrow.parquet as pq
 from sklearn.metrics import classification_report
 
+from corpora import rsg
 from rle.assets import verified
 from rle.engine import Engine
 
@@ -24,6 +25,11 @@ def records(language):
                 if row["label"] not in ("entailment", "not_entailment"):
                     raise ValueError("Unexpected TERRa label")
                 yield row["premise"], row["hypothesis"], row["label"]
+    elif language == "ru-rcb":
+        for row in rsg("RCB", "val"):
+            if row["label"] not in LABELS:
+                raise ValueError("Unexpected RCB label")
+            yield row["premise"], row["hypothesis"], row["label"]
     else:
         table = pq.read_table(verified("snli.parquet"), use_threads=False)
         if (
@@ -41,7 +47,7 @@ def records(language):
 def evaluate(engine, language):
     truth = []
     predictions = []
-    labels = LABELS if language == "en" else ["entailment", "not_entailment"]
+    labels = LABELS if language != "ru" else ["entailment", "not_entailment"]
     for a, b, y in records(language):
         pred = (
             engine.pair(0, a, b).candidate if max(len(a), len(b)) <= 1000 else "abstain"
@@ -67,7 +73,7 @@ def evaluate(engine, language):
 
 if __name__ == "__main__":
     engine = Engine()
-    scores = {lang: evaluate(engine, lang) for lang in ("ru", "en")}
+    scores = {lang: evaluate(engine, lang) for lang in ("ru", "en", "ru-rcb")}
     Path("nli_metrics.json").write_text(json.dumps(scores, indent=2) + "\n")
     for lang, score in scores.items():
         print(

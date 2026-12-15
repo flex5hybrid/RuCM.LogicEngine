@@ -134,3 +134,11 @@ RuFal e6e87df8398e79e661f103bed9e0a83096d7dcf1 card rechecked,
 no license declaration. No private chat data requested. Community AI live
 integration awaits its repository. Access to Docker is unnecessary for
 the validated Python path. No services left running or host changes made.
+
+## Russian corpus adapters and false positives
+
+Community AI integration deferred at the owner's request. RuFal inspected at its pinned revision. Both splits are English and reuse terms are absent from the source card. Added the Russian SuperGLUE and LOGIC-701 adapters and external fallacy validation. The first changed model passed 37 tests on Debian in 7.59 s. Full-context p95 was 247.63 ms RU and 223.95 ms EN. RCB validation had 220 pairs, 46.4% coverage and no predicted contradictions. This remains a release quality gap.
+
+The first discourse features caused 47 warnings on 98 Russian LOGIC-701 solutions, compared with four in the preceding checkpoint. Inspection implicated temporal, result and contrast markers. Removed those weights and retrained. MuSeRC statement/question validation provides a separate recognition check. All examined validation sets are development evidence once used to make changes.
+
+After feature removal, local python train.py, python validate.py and pytest -q completed. 37 tests passed. NLLG EN FPR 7/106 (6.6%), translated RU FPR 20/106 (18.9%) and RU positive recall 22.6%. Russian LOGIC-701 warning count dropped from 47 to 8, compared with four at dd766bf. MuSeRC question FPR 7/100. Independent English FPR 1/20 with 30/163 positives found. This is a conservative development checkpoint with a recall regression. Remaining release gaps include native Russian fallacy validation and RCB contradiction recall.

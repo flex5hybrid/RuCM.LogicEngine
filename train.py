@@ -10,11 +10,14 @@ from onnx import helper as h
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report
 
+from corpora import russian_supervision
 from rle.assets import ROOT, digest_file, verified
+from rle.discourse import WIDTH
 from rle.engine import Encoder, Engine, Request, normalize
 
 
 def rows():
+    yield from russian_supervision()
     for line in Path("examples.tsv").read_text("utf8").splitlines():
         split, lang, label, texts = line.split("\t")
         for text in texts.split("|"):
@@ -119,9 +122,9 @@ def fit(data):
     }
     del encoder
     train = np.stack([vectors[t][-384:] for part, _, _, t in data if part == "train"])
-    scale_vector = np.ones(8576)
+    scale_vector = np.ones(WIDTH)
     scale_vector[-384:] = 1 / (np.maximum(train.std(axis=0), 0.01) * np.sqrt(384))
-    center = np.zeros(8576)
+    center = np.zeros(WIDTH)
     center[-384:] = train.mean(axis=0)
     weights = []
     biases = []
@@ -140,7 +143,10 @@ def fit(data):
             matrix = np.stack(x)
             if positive == "fallacy":
                 # Preserve the lexical head after failed transfer on external negatives.
-                matrix[:, 8192:] = 0
+                matrix[:, -384:] = 0
+                matrix[:, [8197, 8199, 8203, 8204]] = 0
+            else:
+                matrix[:, 8192:-384] = 0
             return matrix, np.array(y)
 
         clf = LogisticRegression(alpha=0.125, class_weight="balanced").fit(
@@ -163,7 +169,7 @@ def fit(data):
             h.make_node("Sigmoid", ["z"], ["p"]),
         ],
         "rle",
-        [info("x", 8576)],
+        [info("x", WIDTH)],
         [info("p", 2)],
         [
             numpy_helper.from_array(np.array(weights, dtype="f").T, "w"),

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from tokenizers import Tokenizer
 
 from .assets import ROOT, digest_file, verified
+from .discourse import WIDTH, indicators, review_gate
 
 Text = Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")]
 
@@ -154,7 +155,7 @@ class Encoder:
         if len(ids) > 256:
             ids = ids[:255] + ids[-1:]
         hidden = self.nli.run(["pooled"], self.inputs(ids))[0][0]
-        return np.concatenate([features(text), hidden])
+        return np.concatenate([features(text), indicators(text), hidden])
 
 
 class Engine(Encoder):
@@ -164,7 +165,7 @@ class Engine(Encoder):
             raise ValueError("classifier digest mismatch")
         super().__init__()
         self.heads = session(ROOT / "heads.onnx")
-        if self.heads.get_inputs()[0].shape[-1] != 8576:
+        if self.heads.get_inputs()[0].shape[-1] != WIDTH:
             raise ValueError("incompatible feature width")
 
     def pair(self, index, a, b):
@@ -215,17 +216,24 @@ class Engine(Encoder):
             return Prediction(label=label, probability_positive=float(p))
 
         claim = prediction(pc, "claim", "non_claim", over_limit)
+        evidence = reasoning(q.text, claim, caution)
         fallacy = prediction(
             pf,
             "fallacy",
             "no_fallacy",
             claim.label != "claim" or bool(caution),
         )
+        if fallacy.label == "fallacy":
+            caution = review_gate(
+                q.text, pf, evidence.status == "explicit_connector", q.language
+            )
+            if caution:
+                fallacy.label = "abstain"
         return Report(
             model_id=self.model_id,
             caution=caution,
             claim=claim,
-            reasoning=reasoning(q.text, claim, caution),
+            reasoning=evidence,
             fallacy=fallacy,
             pairs=[
                 self.pair(i, q.context[i], q.text)

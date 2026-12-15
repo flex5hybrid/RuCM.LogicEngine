@@ -9,7 +9,43 @@ NLI = (
     HF
     + "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli/resolve/0a71e92a985b6e1ad1828cf67ce9c459639c1dca/onnx/"
 )
+RSG = (
+    HF
+    + "datasets/RussianNLP/russian_super_glue/resolve/53cb9d7f38b34c308a2eea3f4797f9edc7947d8b/data/"
+)
+LOGIC = (
+    HF + "datasets/hivaze/LOGIC-701/resolve/772fb29780b3184b10a11cc2f0238af2cf7326aa/"
+)
 FILES = {
+    "RCB.zip": (
+        RSG + "RCB.zip",
+        "9ecc0bd0cc04e04922349212452166404b5a75b67be9e6aa996c80c64beb6ddb",
+    ),
+    "DaNetQA.zip": (
+        RSG + "DaNetQA.zip",
+        "b5b4bcfe17e1eb16aa13a7aab4ca088871e27b0851468e9a07b9b528bb42fb96",
+    ),
+    "PARus.zip": (
+        RSG + "PARus.zip",
+        "7093c859a6ab07eab54c86cdd686b7b14afffee46abcd3e2d43876b1fdb8fa59",
+    ),
+    "MuSeRC.zip": (
+        RSG + "MuSeRC.zip",
+        "679d69df99113d8ca6416eda5583a81ab324f5438097216a416d09e745d2f668",
+    ),
+    "ru.parquet": (
+        LOGIC + "ru/train-00000-of-00001.parquet",
+        "4e9e76712589fbe1decfccb40c559a4b1b479f70544d341eb23db88eaba29513",
+    ),
+    "en.parquet": (
+        LOGIC + "en/train-00000-of-00001.parquet",
+        "30cd23d76daa35b14faf358971a756f617997945ec15a66d5a12196ca7126b3b",
+    ),
+    "sound.jsonl": (
+        HF
+        + "datasets/SalutefaceAAC/logical-fallacy-classification/resolve/e5e0a766600e810559371f5fd0898fa6b3d6c757/data/all.jsonl",
+        "602f5145133841201638581a487dfeae80a012dff96b6fe610f80e1f75c1bf1d",
+    ),
     "terra.zip": (
         HF
         + "datasets/RussianNLP/russian_super_glue/resolve/53cb9d7f38b34c308a2eea3f4797f9edc7947d8b/data/TERRa.zip",

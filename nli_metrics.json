@@ -87,5 +87,53 @@
         "support": 331.0
       }
     }
+  },
+  "ru-rcb": {
+    "n": 220,
+    "coverage": 0.4636363636363636,
+    "abstentions": 118,
+    "fpr": {
+      "entailment": 0.4657534246575342,
+      "neutral": 0.0,
+      "contradiction": 0.0
+    },
+    "metrics": {
+      "entailment": {
+        "precision": 0.3333333333333333,
+        "recall": 0.4594594594594595,
+        "f1-score": 0.38636363636363635,
+        "support": 74.0
+      },
+      "neutral": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 116.0
+      },
+      "contradiction": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 30.0
+      },
+      "micro avg": {
+        "precision": 0.3333333333333333,
+        "recall": 0.15454545454545454,
+        "f1-score": 0.2111801242236025,
+        "support": 220.0
+      },
+      "macro avg": {
+        "precision": 0.1111111111111111,
+        "recall": 0.15315315315315317,
+        "f1-score": 0.12878787878787878,
+        "support": 220.0
+      },
+      "weighted avg": {
+        "precision": 0.11212121212121211,
+        "recall": 0.15454545454545454,
+        "f1-score": 0.1299586776859504,
+        "support": 220.0
+      }
+    }
   }
 }
