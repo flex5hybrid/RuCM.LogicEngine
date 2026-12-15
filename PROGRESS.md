@@ -267,3 +267,27 @@ false negative (.1850945); no runtime change was applied to that preview.
 Run 49619569810 failed at Ruff ISC004 in the valid sample regression fixture.
 Parenthesized the adjacent strings without changing the test input. The test
 suite still requires a successful rerun. No threshold or model change here.
+
+
+## Three-epoch candidate outcome and next bounded iteration
+
+Run 49616704967 succeeded. Argotario EN six-class accuracy .3956 and macro F1
+.3029 (previous .3407/.1977); hasty generalization and red herring recall
+still zero. Binary precision/recall .8235/.8235 and FPR 12/23=.5217 at
+argmax. At fixed .7/.3, NLLG EN precision .9124, recall .6174, FPR .50;
+translated RU subset precision .8421, recall .8889, FPR 3/3; Saluteface EN
+precision .9831, recall .7117, FPR 2/20. ONNX parity error 1.43e-6.
+Reject promotion: high prevalence inflates precision and false positive
+rates are unacceptable. No runtime model change. Normal validation at
+ba7551d succeeded, 64 passed, 1 expected failure, 1 warning, Docker passed.
+
+Next iteration: add typed translation of Argotario (same existing pinned
+OPUS-MT), two repeats of bilingual typed rows plus existing binary data,
+and a topic-disjoint calibration partition before training. Select a positive
+threshold per language only on calibration against precision >= .90, recall
+>= .70, FPR <= .03; keep fixed threshold baseline and abstention denominators.
+If no feasible threshold exists, report failure instead of silently lowering
+requirements. Report Wilson upper bound for FPR to expose tiny negative sample
+limitations. Thresholds never automatically promote a model. Russian labels
+remain translated, not native. Full translated dev diagnostics are separate;
+external metrics remain development only. All new code and training await CI.

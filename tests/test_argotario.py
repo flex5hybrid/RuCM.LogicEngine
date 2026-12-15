@@ -36,6 +36,16 @@ def test_grouped_split_and_duplicate_removal():
         assert (expected, "red_herring", f"Other {i}") in result
 
 
+def test_calibration_topics_disjoint_from_development():
+    text = HEADER
+    for i in range(10):
+        text += row(i, str(i), "No Fallacy", "No Fallacy", 4, f"Topic {i}")
+    splits = {t: split for split, _, t in grouped(text, calibration=True)}
+    assert splits["Topic 0"] == splits["Topic 5"] == "dev"
+    assert splits["Topic 1"] == splits["Topic 7"] == "calibration"
+    assert splits["Topic 2"] == "train"
+
+
 def test_bad_source_rejected():
     with pytest.raises(ValueError, match="schema"):
         list(parse("bad"))

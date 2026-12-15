@@ -54,3 +54,11 @@ statistic. The holdout is a development measure, not a native Russian test.
 Existing CC BY contrastive data and their translated adaptations provide
 binary labels only. The candidate initializes from the same pinned MIT
 MiniLM repository using safetensors, not pickle or remote code.
+
+The next candidate translates Argotario examples with the existing pinned
+OPUS-MT conversion, preserving topic splits and inherited labels. A separate
+calibration partition is selected from non-development topics before fitting;
+English and translated Russian copies of the same original stay together.
+Translated duplicate/conflicting rows are removed. Translated development and
+calibration are not native Russian annotation. Translation quality is not
+human verified. No generated translations are committed or published.

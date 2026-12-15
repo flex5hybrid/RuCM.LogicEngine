@@ -74,11 +74,13 @@ def parse(text):
         yield topic.strip().casefold(), MAPPING[voted], argument
 
 
-def grouped(text):
+def grouped(text, calibration=False):
     """Hold out entire discussion topics, with exact duplicates removed."""
     rows = list(parse(text))
     topics = sorted({topic for topic, _, _ in rows})
     held = set(topics[::5])
+    fit_topics = [topic for topic in topics if topic not in held]
+    calibrated = set(fit_topics[::5]) if calibration else set()
     counts = {}
     for topic, label, argument in rows:
         key = argument.casefold()
@@ -90,11 +92,12 @@ def grouped(text):
         if key in seen or len(counts[key]) != 1:
             continue
         seen.add(key)
-        yield "dev" if topic in held else "train", label, argument
+        split = "dev" if topic in held else "calibration" if topic in calibrated else "train"
+        yield split, label, argument
 
 
-def records():
-    return list(grouped(load(ROOT / "argotario.tsv")))
+def records(calibration=False):
+    return list(grouped(load(ROOT / "argotario.tsv"), calibration=calibration))
 
 
 if __name__ == "__main__":

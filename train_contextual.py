@@ -22,6 +22,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from rle.argotario import LABELS, records
 from rle.assets import FILES, ROOT, fetch, verified
+from rle.calibration import select_threshold
 
 MODEL = "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli"
 REVISION = "0a71e92a985b6e1ad1828cf67ce9c459639c1dca"
@@ -52,20 +53,39 @@ def binary_rows():
 
 
 def prepare():
-    typed = records()
-    dev = [
-        (text, LABELS.index(label), "en")
-        for split, label, text in typed if split == "dev"
+    typed = records(calibration=True)
+    partitions = {split: [] for split in ("train", "calibration", "dev")}
+    translations = [
+        json.loads(line)
+        for line in (ROOT / "argotario_ru.jsonl").read_text("utf8").splitlines()
     ]
-    train = [
-        (text, LABELS.index(label), "en")
-        for split, label, text in typed if split == "train"
-    ]
+    if [tuple(row[:3]) for row in translations] != typed:
+        raise ValueError("Argotario translation/source alignment mismatch")
+    owners = {}
+    for split, label, _, text in translations:
+        key = " ".join(text.casefold().split())
+        owners.setdefault(key, set()).add((split, label))
+    seen = set()
+    for split, label, source, text in translations:
+        y = LABELS.index(label)
+        partitions[split].append((source, y, "en"))
+        key = " ".join(text.casefold().split())
+        if (
+            len(owners[key]) == 1 and key not in seen
+            and 1 <= len(text) <= 1000
+            and len(re.findall(r"[а-яё]", text, re.IGNORECASE)) >= 10
+            and not re.search(r"(.{5,})\1\1|<unk>|https?://|@", text)
+        ):
+            partitions[split].append((text, y, "ru"))
+            seen.add(key)
+    train = partitions["train"]
+    dev = partitions["dev"]
+    calibration = partitions["calibration"]
     # Binary positives have unknown subtype. Repeating typed training records
     # balances their influence without duplicating any development record.
-    held = {" ".join(text.casefold().split()) for text, _, _ in dev}
+    held = {" ".join(text.casefold().split()) for text, _, _ in [*dev, *calibration]}
     training = [
-        row for row in [*train * 3, *binary_rows()]
+        row for row in [*train * 2, *binary_rows()]
         if " ".join(row[0].casefold().split()) not in held
         and 1 <= len(row[0]) <= 1000
     ]
@@ -73,7 +93,7 @@ def prepare():
         raise ValueError("typed development split is missing a class")
     if {y for _, y, _ in train} != set(range(len(LABELS))):
         raise ValueError("typed training split is missing a class")
-    return training, dev
+    return training, dev, calibration
 
 
 def joint_log_probs(logits):
@@ -128,7 +148,7 @@ def external_rows():
     return result
 
 
-def external_evaluate(model, rows, tokenizer, device, batch_size, training):
+def external_evaluate(model, rows, tokenizer, device, batch_size, training, threshold=0.7, calibrate=False):
     # Keep every row in the denominator, including excessive length and exact
     # overlap with training. These corpora are development diagnostics.
     known = {" ".join(text.casefold().split()) for text, _, _ in training}
@@ -152,9 +172,12 @@ def external_evaluate(model, rows, tokenizer, device, batch_size, training):
                 probs = joint_log_probs(model(**enc).logits).exp().cpu().tolist()
                 for (index, _), p in zip(batch, probs, strict=True):
                     outputs[index] = p
-    pred = [decide(p) for p in outputs]
+    if calibrate:
+        return select_threshold([int(y == "fallacy") for y in truth], [None if p is None else 1 - p[0] for p in outputs])
+    pred = [decide(p, positive_threshold=threshold) for p in outputs]
     return {
         "n": len(truth),
+        "positive_threshold": threshold,
         "excluded_as_abstentions": len(rows) - len(retained),
         "coverage": 1 - pred.count("abstain") / len(truth),
         "fpr": sum(y == "no_fallacy" and p == "fallacy"
@@ -263,7 +286,7 @@ def main():
     np.random.seed(SEED)
     torch.manual_seed(SEED)
     torch.set_num_threads(args.threads)
-    train, dev = prepare()
+    train, dev, calibration = prepare()
     tokenizer = AutoTokenizer.from_pretrained(
         MODEL, revision=REVISION, trust_remote_code=False,
     )
@@ -302,13 +325,32 @@ def main():
             for _, y, lang in train
         )),
         "argotario_topic_holdout_en": evaluate(
-            model, dev, tokenizer, args.device, args.batch_size
+            model, [row for row in dev if row[2] == "en"], tokenizer, args.device, args.batch_size
         ),
     }
+    report["argotario_topic_holdout_ru_translated"] = evaluate(
+        model, [row for row in dev if row[2] == "ru"], tokenizer, args.device, args.batch_size
+    )
+    report["calibration"] = {
+        lang: external_evaluate(
+            model, [row for row in calibration if row[2] == lang],
+            tokenizer, args.device, args.batch_size, train, calibrate=True,
+        )
+        for lang in ("en", "ru")
+    }
+    external = external_rows()
     report["external_development"] = {
         name: external_evaluate(model, rows, tokenizer, args.device, args.batch_size, train)
-        for name, rows in external_rows().items()
+        for name, rows in external.items()
     }
+    report["external_calibrated_development"] = {}
+    for name, rows in external.items():
+        selected = report["calibration"][rows[0][2]]["selected"]
+        if selected is not None:
+            report["external_calibrated_development"][name] = external_evaluate(
+                model, rows, tokenizer, args.device, args.batch_size, train,
+                threshold=selected["threshold"],
+            )
     if args.export:
         report["onnx"] = export(model, tokenizer, output)
     (output / "metrics.json").write_text(json.dumps(report, indent=2) + "\n", "utf8")

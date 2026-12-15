@@ -1,5 +1,6 @@
 """Offline English to Russian training augmentation. No external API."""
 
+import argparse
 import json
 from pathlib import Path
 
@@ -92,8 +93,23 @@ class Translator:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--argotario", action="store_true")
+    args = parser.parse_args()
     fetch(FILES)
     translator = Translator()
+    if args.argotario:
+        from rle.argotario import records
+
+        rows = records(calibration=True)
+        with (ROOT / "argotario_ru.jsonl").open("w", encoding="utf8") as out:
+            for i in range(0, len(rows), 8):
+                batch = rows[i:i + 8]
+                translated = translator.batch([text for _, _, text in batch])
+                for row, text in zip(batch, translated, strict=True):
+                    print(json.dumps([*row, text], ensure_ascii=False), file=out)
+                out.flush()
+        raise SystemExit(0)
     texts = pq.read_table(verified("pairs.parquet"), use_threads=False)[
         "text"
     ].to_pylist()

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/rle]
-    paths: [train_contextual.py, rle/argotario.py, .github/workflows/contextual.yml]
+    paths: [train_contextual.py, rle/argotario.py, rle/calibration.py, translate.py, .github/workflows/contextual.yml]
 permissions:
   contents: read
 concurrency:
@@ -23,6 +23,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.9.18"
+      - run: uv sync --locked --python 3.12.12
+      - name: Translate typed source in locked CPU environment
+        run: uv run --locked python translate.py --argotario
       - run: uv venv --python 3.12.12 .context-venv
       - run: uv pip install --python .context-venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
       - run: uv pip install --python .context-venv/bin/python transformers==4.57.3 tokenizers==0.22.1 numpy==2.2.6 pyarrow==22.0.0 scikit-learn==1.7.2 onnx==1.19.1 onnxruntime==1.23.2 sentencepiece==0.2.1
@@ -35,3 +38,4 @@ jobs:
         with:
           name: contextual-metrics
           path: data/contextual/metrics.json
+          if-no-files-found: error
