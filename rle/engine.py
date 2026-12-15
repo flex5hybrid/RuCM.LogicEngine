@@ -1,3 +1,4 @@
+import os
 import re
 import unicodedata
 import zlib
@@ -8,8 +9,9 @@ import onnxruntime as ort
 from pydantic import BaseModel, Field
 from tokenizers import Tokenizer
 
-from .assets import ROOT, digest_file, verified
+from .assets import FILES, ROOT, digest_file, verified
 from .discourse import WIDTH, indicators, review_gate
+from .nli import DebertaNLI, probabilities
 
 Text = Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")]
 
@@ -86,6 +88,7 @@ def reasoning(text: str, claim: Prediction, caution: str | None) -> Reasoning:
 class Report(BaseModel):
     mode: Literal["shadow"] = "shadow"
     model_id: str
+    nli_model_id: str
     caution: str | None
     claim: Prediction
     reasoning: Reasoning
@@ -167,26 +170,30 @@ class Engine(Encoder):
         self.heads = session(ROOT / "heads.onnx")
         if self.heads.get_inputs()[0].shape[-1] != WIDTH:
             raise ValueError("incompatible feature width")
+        backend = os.getenv("RLE_NLI_BACKEND", "minilm")
+        if backend not in ("minilm", "deberta"):
+            raise ValueError("unknown NLI backend")
+        self.deberta = DebertaNLI() if backend == "deberta" else None
+        self.nli_model_id = (
+            self.deberta.model_id if self.deberta else FILES["model.onnx"][1]
+        )
 
     def pair(self, index, a, b):
-        enc = self.tokenizer.encode(a, b)
         reason = guard(a) or guard(b)
-        scores = {}
-        label = "abstain"
-        if len(enc.ids) > 256:
-            reason = "length"
+        if self.deberta is not None:
+            scores = self.deberta.scores(a, b)
         else:
-            logits = self.nli.run(["logits"], self.inputs(enc.ids))[0][0]
-            p = np.exp(logits - logits.max())
-            scores = dict(
-                zip(
-                    ("entailment", "neutral", "contradiction"),
-                    map(float, p / p.sum()),
-                    strict=True,
-                )
+            enc = self.tokenizer.encode(a, b)
+            scores = (
+                probabilities(self.nli.run(["logits"], self.inputs(enc.ids))[0][0])
+                if len(enc.ids) <= 256
+                else {}
             )
-            if not reason and max(scores.values()) >= 0.85:
-                label = max(scores, key=scores.get)
+        label = "abstain"
+        if not scores:
+            reason = "length"
+        elif not reason and max(scores.values()) >= 0.85:
+            label = max(scores, key=scores.get)
         return Pair(
             index=index,
             premise_span=(0, len(a)),
@@ -231,6 +238,7 @@ class Engine(Encoder):
                 fallacy.label = "abstain"
         return Report(
             model_id=self.model_id,
+            nli_model_id=self.nli_model_id,
             caution=caution,
             claim=claim,
             reasoning=evidence,

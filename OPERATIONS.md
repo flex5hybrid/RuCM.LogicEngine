@@ -58,3 +58,22 @@ uv run --locked python http_bench.py
 Поле reasoning возвращает status и при наличии одной явной связки три диапазона в исходном text. Например, для «Шёл дождь, поэтому асфальт мокрый.» premise_span выделяет «Шёл дождь», connector_span — «поэтому», conclusion_span — «асфальт мокрый.». Смещения измеряются в кодовых точках, конец не включён. Для because и «потому что» основание находится справа.
 
 Статус explicit_connector обозначает совпадение с одним из известных языковых шаблонов. Оно не подтверждает истинность или достаточность основания. Статус no_explicit_basis означает, что тезис распознан, но явной связки из словаря нет. Основание может находиться в другом сообщении. При нескольких связках или контекстных оговорках возвращается uncertain. Сложные цепочки, имплицитные посылки и ссылки на внешние источники требуют ручного разбора. Не отправляйте эти фрагменты в /v1/check без отдельной формализации.
+
+## NLI development diagnostics
+
+After normal asset preparation and training, run:
+
+```sh
+uv run --locked python audit_nli.py
+uv run --locked python -m rle.nli
+uv run --locked python audit_nli.py --deberta --output data/nli_comparison.json
+```
+
+Reports contain aggregate metrics only. Raw, thresholded and guarded outcomes
+use the same records; abstentions remain in recall denominators. No thresholds
+are tuned by the script. The optional 355 MB download is digest-verified.
+To try DeBERTa in the shadow API, set `RLE_NLI_BACKEND=deberta` in the process
+environment after downloading assets; unset it to restore MiniLM. Startup fails
+if selected assets cannot be verified. The report includes `nli_model_id`.
+No default backend change or deployment on the home server is authorized by
+these instructions. Measure quality, latency and memory before enabling it.

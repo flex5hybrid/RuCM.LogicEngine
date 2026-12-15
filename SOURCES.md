@@ -30,3 +30,12 @@ Run `uv run pip-licenses --with-license-file --format=json > data/licenses.json`
 Russian SuperGLUE (MIT per dataset card) supplies DaNetQA questions and PARus plausible causal choices for training. MuSeRC validation provides question and statement proxies, and RCB validation provides three-way NLI annotations. These proxies do not provide fallacy labels. LOGIC-701 (Apache-2.0) is a synthetic solution corpus used as a control for warning frequency. SalutefaceAAC logical-fallacy-classification (Apache-2.0) supplies 183 English examples including 20 labeled sound. The optional Russian transfer test translates that source locally. Source revisions and checksums are pinned in rle/assets.py.
 
 RuFal was approved by the project owner. The original paper describes English-language tweets, and the 595 training and 105 test records contain no Cyrillic words of three consecutive letters. Upstream reuse terms remain unconfirmed. It does not provide native Russian evaluation.
+
+## Optional stronger NLI backend
+
+Moritz Laurer, [mDeBERTa-v3-base-mnli-xnli](https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli/tree/704310ca0bb8eb15bca150fc1e11083cd423dd02),
+MIT per model card. The published config declares entailment=0, neutral=1,
+contradiction=2. The publisher repository contains a quantized ONNX export and
+tokenizer (about 339 MB and 16.3 MB respectively); `rle/nli.py` pins the revision
+and upstream SHA-256 values. No redistribution of weights. Verify execution and
+quality before promotion; selection is opt-in and not a release claim.

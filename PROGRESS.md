@@ -142,3 +142,21 @@ Community AI integration deferred at the owner's request. RuFal inspected at its
 The first discourse features caused 47 warnings on 98 Russian LOGIC-701 solutions, compared with four in the preceding checkpoint. Inspection implicated temporal, result and contrast markers. Removed those weights and retrained. MuSeRC statement/question validation provides a separate recognition check. All examined validation sets are development evidence once used to make changes.
 
 After feature removal, local python train.py, python validate.py and pytest -q completed. 37 tests passed. NLLG EN FPR 7/106 (6.6%), translated RU FPR 20/106 (18.9%) and RU positive recall 22.6%. Russian LOGIC-701 warning count dropped from 47 to 8, compared with four at dd766bf. MuSeRC question FPR 7/100. Independent English FPR 1/20 with 30/163 positives found. This is a conservative development checkpoint with a recall regression. Remaining release gaps include native Russian fallacy validation and RCB contradiction recall.
+
+## NLI diagnostic and optional DeBERTa backend
+
+Review of 983176d: RCB has 30 contradiction examples and no emitted contradiction;
+the aggregate report alone does not distinguish model errors from abstention.
+Added `audit_nli.py` with raw argmax, confidence-only and guarded metrics,
+per-class confusion matrices, guard counts, contradiction loss attribution, and
+original-vs-derived MiniLM logit parity over every eligible validation pair.
+The quantized mDeBERTa-v3-base-mnli-xnli ONNX candidate is pinned to its publisher
+revision and both SHA-256 digests. Optional backend selection is explicit and
+fails closed if assets are missing; MiniLM remains the default. Reports identify
+the NLI model separately from the fallacy head. Added tests and CI diagnostics.
+No claims of improved accuracy, new trained weights, or completed CI at this
+checkpoint. These already-inspected validation sets are development diagnostics,
+not blind release evidence. Next: inspect stage metrics, validate the candidate
+on fresh held-out sources, and replace the binary lexical fallacy classifier
+with supervised contextual classification using rights-cleared training data.
+Community AI integration remains deferred.
