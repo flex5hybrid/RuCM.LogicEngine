@@ -17,7 +17,13 @@ from rle.argotario import LABELS, records
 from rle.assets import FILES, ROOT, fetch, verified
 from rle.engine import Encoder, guard, session
 from rle.nli import DebertaNLI, probabilities
-from rle.semantic_schemes import HYPOTHESES, binary_point, calibrate, scores_for, strongest
+from rle.semantic_schemes import (
+    HYPOTHESES,
+    binary_point,
+    calibrate,
+    scores_for,
+    strongest,
+)
 
 
 class MiniLM:

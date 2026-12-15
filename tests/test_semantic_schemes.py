@@ -1,6 +1,12 @@
 import pytest
 
-from rle.semantic_schemes import HYPOTHESES, binary_point, calibrate, scores_for, strongest
+from rle.semantic_schemes import (
+    HYPOTHESES,
+    binary_point,
+    calibrate,
+    scores_for,
+    strongest,
+)
 
 
 def test_semantic_scores_use_all_descriptions():

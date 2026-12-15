@@ -366,3 +366,8 @@ count as abstentions. Causal error is outside the Argotario taxonomy and
 reported separately. Existing API unchanged. CI matrices are bounded,
 aggregate-only and not a separate research lab. Template wording and
 threshold are engineering choices requiring validation. No deployment.
+
+V6 initial validate (49638097927, 49638109103) and semantic diagnostic
+(49638098206, both backends) failed before inference at Ruff I001. Corrected
+both multiline imports in audit_semantic.py and tests/test_semantic_schemes.py;
+no model, threshold, or evaluation change. Await rerun; no V6 metrics yet.
