@@ -261,3 +261,9 @@ cases met their expected outcomes; hasty generalization is still a known
 false negative. These are development smoke cases, not a population estimate.
 Added all three as API regression tests, without changing production logic or
 training data. CI for these new tests is not yet verified.
+
+The repeated home-server request reproduces exactly the original generalization
+false negative (.1850945); no runtime change was applied to that preview.
+Run 49619569810 failed at Ruff ISC004 in the valid sample regression fixture.
+Parenthesized the adjacent strings without changing the test input. The test
+suite still requires a successful rerun. No threshold or model change here.
