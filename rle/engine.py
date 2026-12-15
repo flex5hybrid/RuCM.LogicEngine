@@ -33,11 +33,61 @@ class Pair(BaseModel):
     caution: str | None
 
 
+class Reasoning(BaseModel):
+    status: Literal["explicit_connector", "no_explicit_basis", "uncertain"]
+    premise_span: tuple[int, int] | None = None
+    conclusion_span: tuple[int, int] | None = None
+    connector_span: tuple[int, int] | None = None
+
+
+CONNECTOR = re.compile(
+    r"\b(?:(?P<reason>because|потому\s+что|поскольку|так\s+как)"
+    r"|(?P<result>therefore|thus|hence|поэтому|следовательно|значит))\b",
+    re.IGNORECASE,
+)
+
+
+def reasoning(text: str, claim: Prediction, caution: str | None) -> Reasoning:
+    """Expose one explicit discourse relation, without inferring validity."""
+    unknown = Reasoning(status="uncertain")
+    if claim.label == "non_claim" or caution:
+        return unknown
+    matches = list(CONNECTOR.finditer(text))
+    if not matches:
+        return (
+            Reasoning(status="no_explicit_basis") if claim.label == "claim" else unknown
+        )
+    if len(matches) != 1:
+        return unknown
+    match = matches[0]
+
+    def span(start, end):
+        fragment = text[start:end]
+        return start + len(fragment) - len(fragment.lstrip(" \t\r\n,;:")), start + len(
+            fragment.rstrip(" \t\r\n,;:")
+        )
+
+    left = span(0, match.start())
+    right = span(match.end(), len(text))
+    if any(not re.search(r"\w", text[a:b]) for a, b in (left, right)):
+        return unknown
+    premise, conclusion = (
+        (right, left) if match.lastgroup == "reason" else (left, right)
+    )
+    return Reasoning(
+        status="explicit_connector",
+        premise_span=premise,
+        conclusion_span=conclusion,
+        connector_span=match.span(),
+    )
+
+
 class Report(BaseModel):
     mode: Literal["shadow"] = "shadow"
     model_id: str
     caution: str | None
     claim: Prediction
+    reasoning: Reasoning
     fallacy: Prediction
     pairs: list[Pair]
     truth: Literal["unverified"] = "unverified"
@@ -175,6 +225,7 @@ class Engine(Encoder):
             model_id=self.model_id,
             caution=caution,
             claim=claim,
+            reasoning=reasoning(q.text, claim, caution),
             fallacy=fallacy,
             pairs=[
                 self.pair(i, q.context[i], q.text)

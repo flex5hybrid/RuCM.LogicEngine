@@ -74,6 +74,45 @@ def measure():
                             "p50_ms": round(median(times[1:]), 2),
                             "p95_ms": round(sorted(times[1:])[28], 2),
                         }
+                    # Exercise the full context budget but keep the selected pairs
+                    # inside the token limit so the network actually runs.
+                    tokenizer = app.state.engine.tokenizer
+                    repeats = 1
+                    while (max(len(text), len(premise)) + 1) * (repeats + 1) <= 1000:
+                        if (
+                            len(
+                                tokenizer.encode(
+                                    (premise + " ") * (repeats + 1),
+                                    (text + " ") * (repeats + 1),
+                                ).ids
+                            )
+                            > 256
+                        ):
+                            break
+                        repeats += 1
+                    a, b = (premise + " ") * repeats, (text + " ") * repeats
+                    sample = {
+                        "language": lang,
+                        "text": b,
+                        "context": ["x" * 1000] * 6 + [a, a],
+                    }
+                    times = []
+                    for _ in range(31):
+                        start = time.perf_counter()
+                        result = (
+                            client.post("/v1/analyze", json=sample)
+                            .raise_for_status()
+                            .json()
+                        )
+                        times.append((time.perf_counter() - start) * 1000)
+                        assert len(result["pairs"]) == 2 and all(
+                            p["scores"] for p in result["pairs"]
+                        )
+                    results[f"{lang}-full"] = {
+                        "tokens_per_pair": len(tokenizer.encode(a, b).ids),
+                        "p50_ms": round(median(times[1:]), 2),
+                        "p95_ms": round(sorted(times[1:])[28], 2),
+                    }
         finally:
             server.should_exit = True
             thread.join(15)

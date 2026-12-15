@@ -82,3 +82,36 @@ Bilingual initial p50/p95 in ms (0/1/2 pairs) RU 63.99/64.08, 79.98/80.19,
 81.95/91.86, EN 64.00/64.07, 80.07/84.13, 80.12/91.92. Peak RSS 1185644 KiB.
 After restoration max p95 95.91 ms, peak 1185072 KiB. No persistent server,
 monitoring or live traffic. Application rollback only. Docker tested in CI.
+
+## Wheel and extended performance checks
+
+dc2de31 passed both Linux jobs 49604010901 and 49604025367, including
+container HTTP checks, dependencies, training, NLI evaluation and tests.
+uv build --wheel --out-dir data/wheels produced rucm_logic_engine-0.1.0-py3-none-any.whl
+SHA-256 928eff996f826d664326e597c2952f888efac0dd716ad5603c738b5815b42f42.
+On homeserver, uv export --locked --no-dev --no-emit-project --format
+requirements-txt -o ../runtime.txt followed by uv venv --python 3.12.12 wheel-test.
+Offline install lacked cached annotated-doc metadata. Retried uv pip install
+--python wheel-test/bin/python --require-hashes -r runtime.txt, then uv pip install
+--python wheel-test/bin/python --offline --no-deps rucm_logic_engine-0.1.0-py3-none-any.whl.
+uv pip check --python wheel-test/bin/python passed 31 packages.
+
+Using RLE_DATA for the bilingual model, nice -n 10 bin/python -I http_bench.py
+from wheel-test reached p50/p95 223.92/231.91 ms RU (256 tokens per pair)
+and 212.00/219.96 ms EN (244 tokens per pair). Eight context entries,
+two selected, synthetic repeated text, 30 measured sequential requests after
+one warmup per case. Short two-pair p95 91.93/95.75 ms RU/EN.
+Peak process RSS 1184696 KiB including client. Not a concurrency or live test.
+
+## Evidence selection
+
+Added explicit connector spans and an uncertainty path for ambiguous arguments.
+ruff check --fix rle tests and pytest -q --tb=short on Windows passed
+34 tests with one existing Starlette warning. uv build --wheel --out-dir
+data/updated produced the current development wheel SHA256
+325654f95ae3f7535ea80cb7c32f07781f2cb353dbfb618136999ffd85e898ea.
+Target .venv/bin/python -m pytest -q passed 34 tests with the same warning.
+Installed the matching wheel into a separate runtime-only venv in bilingual,
+uv pip check passed (31 packages). nice -n 10 wheel/bin/python -I http_bench.py
+p95 in ms RU 64.06/84.08/91.83/224.06, EN 64.08/84.08/95.86/239.65
+for zero, one, two short pairs and full context. Peak RSS 1195372 KiB.

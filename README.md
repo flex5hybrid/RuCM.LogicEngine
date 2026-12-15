@@ -18,6 +18,15 @@ uv run --locked rle serve
 
 The initial download includes a 428 MB model. Subsequent inference is offline. Keep the service on loopback. English and Russian are accepted. Model quality differs by language. No Discord listener is installed.
 
+The wheel contains the service code. Prepare the model bundle from this checkout first, then point `RLE_DATA` at its directory. Startup checks the encoder, tokenizer and classifier digests. After upgrading from the initial 0.1.0 snapshot, regenerate the bundle in a fresh directory. Do not mix the original heads with the new encoder.
+
+### Validation
+
+* [Fallacy and claim metrics](metrics.json) include abstentions in recall. The English NLLG set has 894 positives in 1,000 examples. Precision at that prevalence should not be extrapolated to a chat stream. The short translated subset and in-project claim examples are diagnostic only.
+* [NLI metrics](nli_metrics.json) use Russian TERRa and English SNLI. Their label sets differ. Russian not-entailment can also mean neutral.
+* `uv run --locked python evaluate_transfer.py` translates the entire NLLG evaluation set locally with OPUS-MT, then scores the frozen model. This optional diagnostic downloads approximately 115 MB on first use. Unusable translations and overlap exclusions count as abstentions. Translation can alter meaning. No translated evaluation rows enter training.
+* `uv run --locked python http_bench.py` measures short requests on an ephemeral loopback port. Target-host results and open acceptance items are in [PROGRESS.md](PROGRESS.md).
+
 ### Быстрый старт
 
 Команды выше создают окружение Python 3.12, проверяют файлы, обучают классификаторы и запускают API на 127.0.0.1:8765. Примеры запросов и откат описаны в [инструкции](OPERATIONS.md). Модель выдаёт предположения для проверки человеком. Автоматические санкции и наблюдение за каналами отключены.
